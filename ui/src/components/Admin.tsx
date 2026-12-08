@@ -9,13 +9,14 @@ interface Props {
   selected: string | null;
   onSelect: (uuid: string | null) => void;
   onCreate: () => void;
+  onMedia: () => void;
   onChanged: () => void;
   onOpen: (uuid: string) => void;
   onSessionPrefs: (uuid: string, prefs: { display_mode?: DisplayMode; on_leave?: LeavePolicy }) => void;
 }
 
 /** Management view: list of VMs and the detail/configuration panel. */
-export function Admin({ host, sessions, engine, selected, onSelect, onCreate, onChanged, onOpen, onSessionPrefs }: Props) {
+export function Admin({ host, sessions, engine, selected, onSelect, onCreate, onMedia, onChanged, onOpen, onSessionPrefs }: Props) {
   const current = selected && sessions.some((v) => v.uuid === selected) ? selected : (sessions[0]?.uuid ?? null);
   const runningCount = sessions.filter((v) => v.state === "running").length;
 
@@ -48,6 +49,9 @@ export function Admin({ host, sessions, engine, selected, onSelect, onCreate, on
           ))}
         </ul>
         {sessions.length === 0 && <p className="muted empty-list">Aún no hay máquinas virtuales.</p>}
+        <button className="btn ghost" onClick={onMedia}>
+          Imágenes ISO…
+        </button>
         <button className="btn primary block" onClick={onCreate} disabled={!host}>
           + Nueva máquina virtual
         </button>

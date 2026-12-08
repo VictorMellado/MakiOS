@@ -18,7 +18,7 @@ depend() {
 }
 
 start_pre() {
-    export MAKI_KEYMAP="${MAKI_KEYMAP:-es}" MAKI_KEYMAP_VARIANT="${MAKI_KEYMAP_VARIANT:-}" MAKI_SCALE="${MAKI_SCALE:-}"
+    export MAKI_KEYMAP="${MAKI_KEYMAP:-es}" MAKI_KEYMAP_VARIANT="${MAKI_KEYMAP_VARIANT:-}" MAKI_SCALE="${MAKI_SCALE:-}" MAKI_WEB_MEMORY_MB="${MAKI_WEB_MEMORY_MB:-}"
     checkpath -d -m 0700 -o maki:maki /run/makios-desktop
     checkpath -f -m 0644 -o maki:maki /var/log/makios-desktop.log
 }

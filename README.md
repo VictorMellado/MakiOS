@@ -64,6 +64,9 @@ pulsa **«Instalar en disco»** en la barra superior: eliges disco, nombre del e
 contraseña de root, confirmas escribiendo el disco (se borra entero) y, al terminar,
 retiras el USB/ISO y reinicias desde el menú del sistema (⏻).
 
+ISOs: *Administrar → Imágenes ISO…* (o el enlace del diálogo de crear VM): catálogo de
+distribuciones con la última versión, descarga desde cualquier URL o copia desde un USB.
+
 Red: el icono de la barra muestra el cable o el Wi-Fi; desde él se elige red, se
 escribe la contraseña y se olvidan redes. En portátiles aparece la batería (porcentaje
 dentro del icono y rayo al cargar).

@@ -541,6 +541,21 @@ impl Libvirt {
         Ok(())
     }
 
+    /// ISO path → name of a VM that has it inserted.
+    pub fn isos_in_use(&self) -> ApiResult<HashMap<String, String>> {
+        let conn = self.conn()?;
+        let mut out = HashMap::new();
+        for dom in conn.list_all_domains(0)? {
+            let (Ok(name), Ok(xml)) = (dom.name(), dom.xml_desc(sys::VIR_DOMAIN_XML_INACTIVE as _)) else { continue };
+            for d in xml::parse_domain(&xml).map(|i| i.disks).unwrap_or_default() {
+                if let (true, Some(src)) = (d.device == "cdrom", d.source) {
+                    out.insert(src, name.clone());
+                }
+            }
+        }
+        Ok(out)
+    }
+
     // ---- host devices (Level 3) ------------------------------------------
 
     /// Which VM has each passed-through device (by VM name).

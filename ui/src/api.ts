@@ -81,6 +81,7 @@ export interface EngineStatus {
   cpu_weights: boolean | null;
   performance_vm: string | null;
   performance: PerfRecord | null;
+  perf_memory_estimate_mib: number;
   vms: Record<string, DesiredState>;
   last_error: string | null;
 }
@@ -218,6 +219,32 @@ export interface InstallState {
   log: string;
 }
 
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  description: string;
+  os: OsFamily;
+  approx_size_gb: number;
+  manual: string | null;
+}
+
+export interface Transfer {
+  id: string;
+  name: string;
+  source: string;
+  status: "resolving" | "downloading" | "copying" | "done" | "failed" | "cancelled";
+  total_bytes: number | null;
+  done_bytes: number;
+  error: string | null;
+}
+
+export interface UsbIso {
+  device: string;
+  path: string;
+  name: string;
+  size_bytes: number;
+}
+
 export interface CreateVmRequest {
   name: string;
   os: OsFamily;
@@ -278,6 +305,15 @@ export const api = {
   setPolicy: (uuid: string, policy: ResourcePolicy) => request<ResourcePolicy>("PUT", `/api/vms/${uuid}/resources`, policy),
   hostDevices: () => request<HostDevices>("GET", "/api/host/devices"),
   displays: () => request<Display[]>("GET", "/api/displays"),
+  catalog: () => request<CatalogEntry[]>("GET", "/api/media/catalog"),
+  transfers: () => request<Transfer[]>("GET", "/api/media/downloads"),
+  download: (req: { catalog_id?: string; url?: string }) => request<Transfer>("POST", "/api/media/downloads", req),
+  cancelTransfer: (id: string) => request<void>("POST", `/api/media/downloads/${id}/cancel`),
+  clearTransfers: () => request<void>("POST", "/api/media/downloads/clear"),
+  usbIsos: () => request<UsbIso[]>("GET", "/api/media/usb"),
+  usbImport: (path: string) => request<Transfer>("POST", "/api/media/usb/import", { path }),
+  usbEject: () => request<void>("POST", "/api/media/usb/eject"),
+  deleteIso: (path: string) => request<void>("POST", "/api/media/delete", { path }),
   attachDevice: (uuid: string, dev: HostDev, force = false) =>
     request<{ vm: VmDetail; warnings: string[] }>("POST", `/api/vms/${uuid}/devices`, { ...dev, force }),
   detachDevice: (uuid: string, dev: HostDev) => request<VmDetail>("POST", `/api/vms/${uuid}/devices/remove`, dev),

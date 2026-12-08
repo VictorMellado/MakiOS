@@ -14,6 +14,7 @@ use crate::engine::{Engine, EngineStatus};
 use crate::error::ApiResult;
 use crate::host::{self, CpuSampler};
 use crate::libvirt::{Action, CreateVm, HostInfo, Libvirt, Media, UpdateResources, VmDetail, VmState, VmSummary};
+use crate::media::{CatalogEntry, DownloadRequest, MediaManager, Transfer, UsbIso, CATALOG};
 use crate::network::{ConnectRequest, Network, NetworkStatus, WifiNetwork};
 use crate::performance::Performance;
 use crate::resources::ResourcePolicy;
@@ -29,6 +30,7 @@ pub struct AppState {
     pub battery: Battery,
     pub engine: Engine,
     pub performance: Performance,
+    pub media: MediaManager,
     pub devices: Devices,
     pub cpu: CpuSampler,
 }
@@ -128,6 +130,56 @@ async fn detach_device(
     blocking(&s, move |s| s.libvirt.detach_hostdev(&uuid, dev).map(Json)).await
 }
 
+async fn media_catalog() -> Json<&'static [CatalogEntry]> {
+    Json(CATALOG)
+}
+
+async fn media_downloads(State(s): State<Shared>) -> Json<Vec<Transfer>> {
+    Json(s.media.transfers())
+}
+
+async fn media_download(State(s): State<Shared>, Json(req): Json<DownloadRequest>) -> ApiResult<Json<Transfer>> {
+    s.media.download(req).map(Json)
+}
+
+async fn media_cancel(State(s): State<Shared>, Path(id): Path<String>) -> ApiResult<StatusCode> {
+    s.media.cancel(&id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn media_clear(State(s): State<Shared>) -> StatusCode {
+    s.media.clear();
+    StatusCode::NO_CONTENT
+}
+
+async fn media_usb() -> ApiResult<Json<Vec<UsbIso>>> {
+    Ok(Json(tokio::task::spawn_blocking(crate::media::usb_isos).await?))
+}
+
+#[derive(Deserialize)]
+struct PathRequest {
+    path: String,
+}
+
+async fn media_usb_import(State(s): State<Shared>, Json(req): Json<PathRequest>) -> ApiResult<Json<Transfer>> {
+    let usb = tokio::task::spawn_blocking(crate::media::usb_isos).await?;
+    s.media.import(&req.path, &usb).map(Json)
+}
+
+async fn media_usb_eject() -> ApiResult<StatusCode> {
+    tokio::task::spawn_blocking(crate::media::usb_eject).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn media_delete(State(s): State<Shared>, Json(req): Json<PathRequest>) -> ApiResult<StatusCode> {
+    blocking(&s, move |s| {
+        let in_use = s.libvirt.isos_in_use()?;
+        s.media.delete(&req.path, &in_use)
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn displays() -> Json<Vec<crate::displays::Display>> {
     Json(crate::displays::list())
 }
@@ -136,7 +188,11 @@ async fn resources_status(State(s): State<Shared>) -> Json<EngineStatus> {
     Json(s.engine.status(s.performance.active()))
 }
 
-async fn create_vm(State(s): State<Shared>, Json(req): Json<CreateVm>) -> ApiResult<(StatusCode, Json<VmDetail>)> {
+async fn create_vm(State(s): State<Shared>, Json(mut req): Json<CreateVm>) -> ApiResult<(StatusCode, Json<VmDetail>)> {
+    // While a VM is in performance mode it owns the machine: new VMs stay off.
+    if req.start && s.performance.active().is_some() {
+        req.start = false;
+    }
     blocking(&s, move |s| s.libvirt.create_vm(req).map(|v| (StatusCode::CREATED, Json(v)))).await
 }
 
@@ -336,6 +392,14 @@ pub fn router() -> Router<Shared> {
         .route("/api/resources", get(resources_status))
         .route("/api/host/devices", get(host_devices))
         .route("/api/displays", get(displays))
+        .route("/api/media/catalog", get(media_catalog))
+        .route("/api/media/downloads", get(media_downloads).post(media_download))
+        .route("/api/media/downloads/clear", post(media_clear))
+        .route("/api/media/downloads/{id}/cancel", post(media_cancel))
+        .route("/api/media/usb", get(media_usb))
+        .route("/api/media/usb/import", post(media_usb_import))
+        .route("/api/media/usb/eject", post(media_usb_eject))
+        .route("/api/media/delete", post(media_delete))
         .route("/api/vms/{uuid}/devices", post(attach_device))
         .route("/api/vms/{uuid}/devices/remove", post(detach_device))
         .route("/api/sessions", get(sessions))

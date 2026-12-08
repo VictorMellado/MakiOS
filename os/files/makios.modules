@@ -6,3 +6,8 @@ tun
 # Paso de dispositivos PCI (GPU) a las VMs.
 vfio_pci
 vfio_iommu_type1
+# Sistemas de archivos de memorias USB (importar ISOs).
+vfat
+exfat
+ntfs3
+isofs

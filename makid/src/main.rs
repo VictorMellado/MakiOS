@@ -13,6 +13,7 @@ mod engine;
 mod error;
 mod host;
 mod libvirt;
+mod media;
 mod network;
 mod performance;
 mod resources;
@@ -42,6 +43,8 @@ async fn main() -> anyhow::Result<()> {
     let allowed = Arc::new(cfg.allowed_hosts.clone());
     let sessions = sessions::SessionManager::load(&cfg.state_dir);
     let performance = performance::Performance::load(&cfg.state_dir);
+    let media =
+        media::MediaManager::new(cfg.iso_dirs.first().cloned().unwrap_or_else(|| "/var/lib/libvirt/isos".into()));
     let system = system::System::new(cfg.power);
     let state = Arc::new(api::AppState {
         libvirt: libvirt::Libvirt::new(cfg),
@@ -51,6 +54,7 @@ async fn main() -> anyhow::Result<()> {
         battery: battery::Battery::new(),
         engine: engine::Engine::default(),
         performance,
+        media,
         devices: devices::Devices::new(),
         cpu: Default::default(),
     });

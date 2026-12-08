@@ -3,6 +3,7 @@ import { api, type DisplayMode, type LeavePolicy, type Session, type SessionsVie
 import { usePoll } from "./hooks";
 import { Admin } from "./components/Admin";
 import { InstallDialog } from "./components/InstallDialog";
+import { MediaDialog } from "./components/MediaDialog";
 import { CreateVmDialog } from "./components/CreateVmDialog";
 import { FullscreenSession } from "./components/FullscreenSession";
 import { Launcher } from "./components/Launcher";
@@ -34,6 +35,7 @@ export default function App() {
   const engine = usePoll(api.resources, 3000);
   const displays = usePoll(api.displays, 10000);
   const [installing, setInstalling] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [view, setView] = useState<HomeView>("launcher");
   const [adminSelected, setAdminSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -244,6 +246,7 @@ export default function App() {
             selected={adminSelected}
             onSelect={setAdminSelected}
             onCreate={() => setCreating(true)}
+            onMedia={() => setMediaOpen(true)}
             onChanged={sv.refresh}
             onOpen={activate}
             onSessionPrefs={setPrefs}
@@ -302,6 +305,8 @@ export default function App() {
       {creating && (
         <CreateVmDialog
           host={host.data}
+          perfActive={engine.data?.performance?.name ?? null}
+          onGetMedia={() => setMediaOpen(true)}
           onClose={() => setCreating(false)}
           onCreated={(vm) => {
             setCreating(false);
@@ -311,6 +316,7 @@ export default function App() {
         />
       )}
 
+      {mediaOpen && <MediaDialog live={!!system.data?.live} onClose={() => setMediaOpen(false)} />}
       {installing && system.data && <InstallDialog system={system.data} onClose={() => setInstalling(false)} />}
 
       {toast && (

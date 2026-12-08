@@ -7,6 +7,8 @@
  *   MAKI_URL     UI address              (default http://127.0.0.1:7878/)
  *   MAKI_SCALE   page zoom, e.g. 1.25    (default 1.0)
  *   MAKI_DEBUG   1 = enable web inspector and context menu
+ *   MAKI_WEB_MEMORY_MB  memory WebKit tries to stay under (default 384):
+ *                the RAM MakiOS does not use is left for the virtual machines
  *
  * Navigation is locked to the UI origin; anything else is blocked. If makid
  * is not reachable yet (boot), the page is retried every second.
@@ -121,6 +123,18 @@ int main(int argc, char **argv) {
     s.origin = origin_of(s.url);
     s.debug = g_strcmp0(g_getenv("MAKI_DEBUG"), "1") == 0;
 
+    /* Keep WebKit lean: everything MakiOS does not use goes to the VMs. Above
+     * the limit WebKit frees caches and collects garbage aggressively. */
+    const gchar *mem_env = g_getenv("MAKI_WEB_MEMORY_MB");
+    guint mem_mb = mem_env && *mem_env ? (guint)g_ascii_strtoull(mem_env, NULL, 10) : 384;
+    WebKitMemoryPressureSettings *mps = webkit_memory_pressure_settings_new();
+    webkit_memory_pressure_settings_set_memory_limit(mps, mem_mb ? mem_mb : 384);
+    webkit_website_data_manager_set_memory_pressure_settings(mps); /* network process */
+    WebKitWebContext *ctx = g_object_new(WEBKIT_TYPE_WEB_CONTEXT, "memory-pressure-settings", mps, NULL);
+    webkit_memory_pressure_settings_free(mps);
+    /* A single local page: no back/forward or memory caches needed. */
+    webkit_web_context_set_cache_model(ctx, WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER);
+
     WebKitSettings *settings = webkit_settings_new_with_settings(
         "enable-developer-extras", s.debug,
         "enable-write-console-messages-to-stdout", s.debug,
@@ -132,7 +146,7 @@ int main(int argc, char **argv) {
         NULL);
     webkit_settings_set_hardware_acceleration_policy(settings, WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS);
 
-    s.view = WEBKIT_WEB_VIEW(webkit_web_view_new_with_settings(settings));
+    s.view = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", ctx, "settings", settings, NULL));
     const gchar *scale = g_getenv("MAKI_SCALE");
     if (scale && *scale)
         webkit_web_view_set_zoom_level(s.view, g_ascii_strtod(scale, NULL));

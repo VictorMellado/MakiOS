@@ -3,6 +3,9 @@ import { api, formatBytes, formatMib, type HostStatus, type Media, type OsFamily
 
 interface Props {
   host: HostStatus | null;
+  /** Name of the VM in performance mode, if any: new VMs cannot start meanwhile. */
+  perfActive: string | null;
+  onGetMedia: () => void;
   onClose: () => void;
   onCreated: (vm: VmDetail) => void;
 }
@@ -10,37 +13,47 @@ interface Props {
 const MEMORY_STEPS = [512, 1024, 2048, 4096, 6144, 8192, 12288, 16384, 24576, 32768, 65536];
 
 /** Formulario de creación de una máquina virtual. */
-export function CreateVmDialog({ host, onClose, onCreated }: Props) {
+export function CreateVmDialog({ host, perfActive, onGetMedia, onClose, onCreated }: Props) {
   const hostCpus = host?.cpus ?? 4;
   const hostMemMib = Math.floor((host?.memory_total_kib ?? 8 * 1024 * 1024) / 1024);
 
+  // Recommended resources per OS family (clamped to the host).
+  const preset = (o: OsFamily) => {
+    const p = o === "windows" ? { vcpus: 4, memory: 8192, disk: 64 } : { vcpus: 2, memory: 2048, disk: 20 };
+    return { vcpus: Math.min(p.vcpus, hostCpus), memory: Math.min(p.memory, hostMemMib), disk: p.disk };
+  };
   const [name, setName] = useState("");
   const [os, setOs] = useState<OsFamily>("linux");
-  const [vcpus, setVcpus] = useState(Math.min(2, hostCpus));
-  const [memory, setMemory] = useState(Math.min(2048, hostMemMib));
-  const [disk, setDisk] = useState(20);
+  const [vcpus, setVcpus] = useState(preset("linux").vcpus);
+  const [memory, setMemory] = useState(preset("linux").memory);
+  const [disk, setDisk] = useState(preset("linux").disk);
+  // Values the user changed by hand are kept when switching OS.
+  const [touched, setTouched] = useState({ vcpus: false, memory: false, disk: false });
   const [iso, setIso] = useState("");
-  const [start, setStart] = useState(true);
+  const [start, setStart] = useState(!perfActive);
   const [uefi, setUefi] = useState(false);
   const [tpm, setTpm] = useState(false);
   const [media, setMedia] = useState<Media[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Refreshed periodically: ISOs may be downloading in the images dialog.
   useEffect(() => {
-    api.media().then(setMedia).catch(() => setMedia([]));
+    const load = () => api.media().then(setMedia).catch(() => setMedia([]));
+    load();
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
   }, []);
 
-  // Valores razonables por familia de sistema.
+  // Each OS family gets its recommended values, except those edited by hand.
   const pickOs = (value: OsFamily) => {
     setOs(value);
     setUefi(value === "windows");
     setTpm(value === "windows");
-    if (value === "windows") {
-      setVcpus((v) => Math.max(v, Math.min(4, hostCpus)));
-      setMemory((m) => Math.max(m, Math.min(8192, hostMemMib)));
-      setDisk((d) => Math.max(d, 64));
-    }
+    const p = preset(value);
+    if (!touched.vcpus) setVcpus(p.vcpus);
+    if (!touched.memory) setMemory(p.memory);
+    if (!touched.disk) setDisk(p.disk);
   };
 
   const memorySteps = MEMORY_STEPS.filter((m) => m <= hostMemMib);
@@ -51,7 +64,7 @@ export function CreateVmDialog({ host, onClose, onCreated }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const vm = await api.create({ name, os, vcpus, memory_mib: memory, disk_gib: disk, iso_path: iso || null, start, uefi, tpm });
+      const vm = await api.create({ name, os, vcpus, memory_mib: memory, disk_gib: disk, iso_path: iso || null, start: start && !perfActive, uefi, tpm });
       onCreated(vm);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -91,7 +104,10 @@ export function CreateVmDialog({ host, onClose, onCreated }: Props) {
           <span>
             vCPU <b>{vcpus}</b> <small className="muted">de {hostCpus}</small>
           </span>
-          <input type="range" min={1} max={hostCpus} value={vcpus} onChange={(e) => setVcpus(+e.target.value)} />
+          <input type="range" min={1} max={hostCpus} value={vcpus} onChange={(e) => {
+              setVcpus(+e.target.value);
+              setTouched((t) => ({ ...t, vcpus: true }));
+            }} />
         </label>
 
         <label className="field">
@@ -103,13 +119,19 @@ export function CreateVmDialog({ host, onClose, onCreated }: Props) {
             min={0}
             max={Math.max(memorySteps.length - 1, 0)}
             value={Math.max(memorySteps.indexOf(memory), 0)}
-            onChange={(e) => setMemory(memorySteps[+e.target.value])}
+            onChange={(e) => {
+              setMemory(memorySteps[+e.target.value]);
+              setTouched((t) => ({ ...t, memory: true }));
+            }}
           />
         </label>
 
         <label className="field">
           <span>Disco (GiB)</span>
-          <input type="number" min={1} max={16384} value={disk} onChange={(e) => setDisk(+e.target.value)} />
+          <input type="number" min={1} max={16384} value={disk} onChange={(e) => {
+              setDisk(+e.target.value);
+              setTouched((t) => ({ ...t, disk: true }));
+            }} />
         </label>
 
         <label className="field">
@@ -122,15 +144,21 @@ export function CreateVmDialog({ host, onClose, onCreated }: Props) {
               </option>
             ))}
           </select>
-          {media.length === 0 && (
-            <small className="muted">No hay ISOs. Cópialas en /var/lib/libvirt/isos del anfitrión.</small>
-          )}
+          <small className="muted">
+            {media.length === 0 ? "Todavía no hay ISOs. " : ""}
+            <button type="button" className="link" onClick={onGetMedia}>
+              Conseguir imágenes (descargar o desde USB)…
+            </button>
+          </small>
         </label>
 
         <label className="check">
-          <input type="checkbox" checked={start} onChange={(e) => setStart(e.target.checked)} />
+          <input type="checkbox" checked={start && !perfActive} disabled={!!perfActive} onChange={(e) => setStart(e.target.checked)} />
           Iniciar al crear
         </label>
+        {perfActive && (
+          <small className="muted">«{perfActive}» está en modo rendimiento: la nueva VM se creará apagada.</small>
+        )}
 
         <details className="advanced">
           <summary>Firmware</summary>

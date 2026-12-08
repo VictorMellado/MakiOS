@@ -349,3 +349,18 @@ kbd { font: 600 11px "JetBrains Mono", ui-monospace, monospace; background: var(
 .gpu-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .gpu-choices .check { flex-wrap: wrap; }
 .perf-live { border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); }
+
+/* ---------- imágenes ISO ---------- */
+.media-dialog { width: min(720px, 95vw); }
+.catalog { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 46vh; overflow: auto; }
+.catalog li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.catalog-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.catalog-manual { flex-basis: 100%; margin: 0; }
+.url-row { display: flex; gap: 8px; }
+.url-row input { flex: 1; min-width: 0; }
+.transfers { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.transfers h4 { margin: 0; font-size: 13px; }
+.transfer { display: grid; gap: 5px; }
+.transfer-head { display: flex; gap: 10px; align-items: baseline; }
+.transfer-head .link { margin-left: auto; }
+.transfer-done .transfer-head b { color: var(--ok); }

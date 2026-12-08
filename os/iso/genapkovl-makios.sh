@@ -33,6 +33,8 @@ EOF
 # El resto de interfaces (cable) las configura dhcpcd automáticamente.
 
 # Paquetes instalados al arrancar (desde el repositorio de la propia ISO).
+# Sin firmware: en el live lo aporta el modloop (comprimido, leído del USB, sin
+# ocupar RAM); el instalador añade al sistema instalado el que necesite el equipo.
 makefile root:root 0644 "$tmp"/etc/apk/world <<EOF
 alpine-base
 makios
@@ -51,45 +53,26 @@ dhcpcd-openrc
 iwd
 iwd-openrc
 wlr-randr
-linux-firmware-intel
-linux-firmware-rtw88
-linux-firmware-rtw89
-linux-firmware-rtlwifi
-linux-firmware-mediatek
-linux-firmware-ath10k
-linux-firmware-ath11k
-linux-firmware-ath12k
-linux-firmware-ath9k_htc
-linux-firmware-qca
-linux-firmware-brcm
-linux-firmware-cypress
-wireless-regdb
-linux-firmware-amdgpu
-linux-firmware-i915
-linux-firmware-nvidia
-linux-firmware-radeon
 EOF
 
 # Clave pública del repositorio de MakiOS (para futuras actualizaciones).
 cp /etc/apk/keys/makios*.pub "$tmp"/etc/apk/keys/ 2>/dev/null || true
 
-# tty1 queda para el escritorio gráfico; consolas de texto en tty2-tty6.
+# tty1 queda para el escritorio gráfico; consolas de texto en tty2 y tty3
+# (pocas a propósito: todo lo que no usa MakiOS queda para las VMs).
 makefile root:root 0644 "$tmp"/etc/inittab <<EOF
 ::sysinit:/sbin/openrc sysinit
 ::sysinit:/sbin/openrc boot
 ::wait:/sbin/openrc default
 tty2::respawn:/sbin/getty 38400 tty2
 tty3::respawn:/sbin/getty 38400 tty3
-tty4::respawn:/sbin/getty 38400 tty4
-tty5::respawn:/sbin/getty 38400 tty5
-tty6::respawn:/sbin/getty 38400 tty6
 ::ctrlaltdel:/sbin/reboot
 ::shutdown:/sbin/openrc shutdown
 EOF
 
 makefile root:root 0644 "$tmp"/etc/motd <<EOF
 Bienvenido a MakiOS (live).
-El escritorio está en tty1 (Ctrl+Alt+F1). Registro: /var/log/makid.log y /var/log/makios-desktop.log
+El escritorio está en tty1 (Ctrl+Alt+F1); consolas de texto en tty2 y tty3. Registro: /var/log/makid.log y /var/log/makios-desktop.log
 EOF
 
 rc_add devfs sysinit

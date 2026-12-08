@@ -18,9 +18,6 @@ interface Props {
   onChanged: () => void;
 }
 
-/** Memory the host keeps while a VM is in performance mode (mirrors makid). */
-const hostReserveMib = (totalMib: number) => Math.max(1536, Math.round(totalMib / 10));
-
 /** Resource profile (static / dynamic) and performance mode of a VM. */
 export function ResourcesSection({ vm, host, engine, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
@@ -57,8 +54,9 @@ export function ResourcesSection({ vm, host, engine, onChanged }: Props) {
   const chosen = new Set(p.perf_gpus);
   const allGpusToVm = gpus.length > 0 && gpus.every((g) => chosen.has(g.address));
   const hostCpus = engine?.host_cpus.length ?? host?.cpus ?? 0;
-  const totalMib = Math.round((host?.memory_total_kib ?? 0) / 1024);
-  const perfMemMib = Math.max(vm.memory_mib, totalMib - hostReserveMib(totalMib));
+  // Same figure makid will apply: free RAM once the other VMs are saved,
+  // minus what QEMU needs and a small margin.
+  const perfMemMib = Math.max(vm.memory_mib, engine?.perf_memory_estimate_mib ?? 0);
   const toggleGpu = (addr: string, on: boolean) =>
     save({ perf_gpus: on ? [...p.perf_gpus, addr] : p.perf_gpus.filter((g) => g !== addr) });
 
@@ -125,7 +123,7 @@ export function ResourcesSection({ vm, host, engine, onChanged }: Props) {
           <>
             <p className="small perf-desc">
               Al encenderla se queda con el equipo entero: <b>{hostCpus || "todos los"} núcleos</b>,{" "}
-              <b>{totalMib ? `hasta ≈${formatMib(perfMemMib)} de RAM` : "casi toda la RAM"}</b> (la que esté libre) y las tarjetas gráficas que elijas.{" "}
+              <b>{engine ? `≈${formatMib(perfMemMib)} de RAM` : "casi toda la RAM"}</b> y las tarjetas gráficas que elijas.{" "}
               <b>Las demás máquinas virtuales se guardan en disco</b> y vuelven tal cual cuando la apagues.
             </p>
 

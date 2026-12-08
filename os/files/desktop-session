@@ -12,6 +12,14 @@ export LIBSEAT_BACKEND=seatd
 export XKB_DEFAULT_LAYOUT="${MAKI_KEYMAP:-es}"
 [ -n "${MAKI_KEYMAP_VARIANT:-}" ] && export XKB_DEFAULT_VARIANT="$MAKI_KEYMAP_VARIANT"
 
+# GPUs que conserva el anfitrión mientras una VM en modo rendimiento tiene la suya
+# (lo escribe makid; sin él, el compositor usaría también la GPU de la VM).
+if [ -r /run/makios/desktop.env ]; then
+    set -a
+    . /run/makios/desktop.env
+    set +a
+fi
+
 # Sin GPU con aceleración utilizable: renderizado por software.
 if [ ! -e /dev/dri/renderD128 ]; then
     export WLR_RENDERER=pixman

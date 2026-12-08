@@ -21,6 +21,8 @@ struct State {
     cgroups: Option<bool>,
     host_cpus: Vec<u32>,
     last_error: Option<String>,
+    /// Memory the running VMs hold (freed when they are saved), KiB.
+    vms_memory_kib: u64,
 }
 
 /// Public view for the API / UI.
@@ -33,6 +35,8 @@ pub struct EngineStatus {
     pub performance_vm: Option<String>,
     /// Details of the running performance session, if any.
     pub performance: Option<PerfRecord>,
+    /// RAM a VM would get if started in performance mode now (other VMs saved).
+    pub perf_memory_estimate_mib: u64,
     pub vms: BTreeMap<String, Desired>,
     pub last_error: Option<String>,
 }
@@ -67,6 +71,9 @@ impl Engine {
             host_cpus: st.host_cpus.clone(),
             cpu_weights: st.cgroups,
             performance_vm: perf.as_ref().map(|p| p.uuid.clone()),
+            perf_memory_estimate_mib: crate::host::read_memory()
+                .map(|(_, avail)| crate::performance::perf_memory_kib(avail + st.vms_memory_kib, 0) / 1024)
+                .unwrap_or(0),
             performance: perf,
             vms: st.applied.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
             last_error: st.last_error.clone(),
@@ -105,6 +112,7 @@ impl Engine {
         let mut st = self.state.lock().unwrap();
         st.host_cpus = host.cpus.clone();
         st.last_error = None;
+        st.vms_memory_kib = vms.iter().map(|v| v.mem.current_kib).sum();
 
         // ---- apply the plan -----------------------------------------------
         let desired = resources::plan(&host, &vms, focused.as_deref(), perf.as_deref());

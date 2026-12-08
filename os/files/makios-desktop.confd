@@ -4,3 +4,5 @@ MAKI_KEYMAP="es"
 #MAKI_KEYMAP_VARIANT=""
 # Zoom de la interfaz (p. ej. 1.25 en pantallas de alta densidad).
 #MAKI_SCALE=""
+# Memoria (MB) por debajo de la cual intenta mantenerse la interfaz; el resto es para las VMs.
+#MAKI_WEB_MEMORY_MB="384"

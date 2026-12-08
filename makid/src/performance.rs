@@ -55,17 +55,72 @@ pub struct Performance {
     record: Mutex<Option<PerfRecord>>,
 }
 
-/// Memory left to the host while a VM is in performance mode.
-pub fn host_reserve_kib(total_kib: u64) -> u64 {
-    (1536 * MIB).max(total_kib / 10)
+/// Fixed memory QEMU itself needs next to the guest RAM.
+const QEMU_FIXED_KIB: u64 = 160 * MIB;
+/// Safety margin left free on the host.
+const HOST_MARGIN_KIB: u64 = 256 * MIB;
+
+/// Guest RAM for the performance VM out of the memory that is free once the
+/// machine has been cleared: everything except what QEMU needs (fixed part
+/// plus ~1/64 of the guest for page tables and device memory) and a margin.
+/// Never less than the VM normally has.
+pub fn perf_memory_kib(available_kib: u64, normal_kib: u64) -> u64 {
+    let usable = available_kib.saturating_sub(QEMU_FIXED_KIB + HOST_MARGIN_KIB);
+    let guest = usable * 64 / 65;
+    (guest / MIB * MIB).max(normal_kib)
 }
 
-/// Memory for the performance VM: all but the host reserve, never more than
-/// what is actually available, never less than the VM normally has.
-pub fn perf_memory_kib(total_kib: u64, available_kib: u64, normal_kib: u64) -> u64 {
-    let wanted = total_kib.saturating_sub(host_reserve_kib(total_kib));
-    let possible = available_kib.saturating_sub(256 * MIB);
-    (wanted.min(possible) / MIB * MIB).max(normal_kib)
+// ---- desktop session (Desktop Manager) ------------------------------------
+
+/// Environment file read by the desktop session (`desktop-session`).
+const DESKTOP_ENV: &str = "/run/makios/desktop.env";
+
+fn desktop_managed() -> bool {
+    Path::new("/etc/init.d/makios-desktop").exists()
+}
+
+fn desktop(action: &str) {
+    if !desktop_managed() {
+        return;
+    }
+    match std::process::Command::new("rc-service").args(["makios-desktop", action]).status() {
+        Ok(st) if st.success() => tracing::info!("escritorio: {action}"),
+        other => tracing::warn!("escritorio: no se pudo hacer {action}: {other:?}"),
+    }
+}
+
+/// DRM card nodes (`/dev/dri/cardN`) of the given PCI devices.
+fn drm_cards(addresses: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in addresses {
+        if let Ok(d) = std::fs::read_dir(format!("/sys/bus/pci/devices/{a}/drm")) {
+            for e in d.flatten() {
+                let n = e.file_name().to_string_lossy().into_owned();
+                if n.starts_with("card") {
+                    out.push(format!("/dev/dri/{n}"));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Restricts the desktop to the GPUs the host keeps (None = no restriction).
+fn desktop_gpus(keep: Option<&[String]>) {
+    if !desktop_managed() {
+        return;
+    }
+    let res = match keep {
+        Some(gpus) => std::fs::create_dir_all("/run/makios")
+            .and_then(|_| std::fs::write(DESKTOP_ENV, format!("WLR_DRM_DEVICES={}\n", drm_cards(gpus).join(":")))),
+        None => match std::fs::remove_file(DESKTOP_ENV) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        },
+    };
+    if let Err(e) = res {
+        tracing::warn!("no se pudo configurar las GPUs del escritorio: {e}");
+    }
 }
 
 // ---- XML editing ----------------------------------------------------------
@@ -303,8 +358,12 @@ impl Performance {
                 hostdevs.push(HostDev::Pci { address: m.clone() });
             }
         }
-        let host_gpus = pci.iter().filter(|d| d.kind == "gpu").count();
-        let host_without_gpu = !policy.perf_gpus.is_empty() && policy.perf_gpus.len() >= host_gpus;
+        let kept_gpus: Vec<String> = pci
+            .iter()
+            .filter(|d| d.kind == "gpu" && !policy.perf_gpus.contains(&d.address))
+            .map(|d| d.address.clone())
+            .collect();
+        let host_without_gpu = !policy.perf_gpus.is_empty() && kept_gpus.is_empty();
 
         // ---- make room: save every other VM -------------------------------
         let mut displaced = Vec::new();
@@ -320,18 +379,29 @@ impl Performance {
             displaced.push(other.uuid);
         }
 
+        // ---- free the GPUs: the compositor opens every card ----------------
+        // (it would keep the VM's GPU busy). It comes back after the VM starts,
+        // limited to the GPUs the host keeps, or stays off if there are none.
+        let with_gpu = !hostdevs.is_empty();
+        if with_gpu {
+            desktop("stop");
+        }
+
         // ---- performance definition --------------------------------------
         let (cpus, threads) = host_cpu_layout();
-        let (total, available) = crate::host::read_memory().unwrap_or((vm.memory_mib * MIB, vm.memory_mib * MIB));
+        let available = crate::host::read_memory().map(|(_, a)| a).unwrap_or(vm.memory_mib * MIB);
         let sizing = PerfSizing {
             vcpus: cpus,
             threads_per_core: threads,
-            memory_kib: perf_memory_kib(total, available, vm.memory_mib * MIB),
+            memory_kib: perf_memory_kib(available, vm.memory_mib * MIB),
             inputs: if hostdevs.is_empty() { Vec::new() } else { evdev_inputs() },
             hostdevs,
         };
         let normal = lv.inactive_xml(uuid)?;
         let undo = |msg: String| {
+            if with_gpu {
+                desktop("start");
+            }
             Self::resume_all(lv, &displaced);
             ApiError::Internal(msg)
         };
@@ -355,10 +425,17 @@ impl Performance {
         if let Err(e) = lv.action(uuid, Action::Start) {
             let _ = lv.define_xml(&normal);
             let _ = std::fs::remove_file(self.backup_path(uuid));
+            if with_gpu {
+                desktop("start");
+            }
             Self::resume_all(lv, &displaced);
             *rec = None;
             self.persist(&rec);
             return Err(e);
+        }
+        if with_gpu && !host_without_gpu {
+            desktop_gpus(Some(&kept_gpus));
+            desktop("start");
         }
         tracing::info!(
             "«{}» en modo rendimiento: {} vCPU, {} MiB, GPUs {:?}{}",
@@ -397,6 +474,12 @@ impl Performance {
                 }
             }
             let _ = std::fs::remove_file(self.backup_path(&r.uuid));
+        }
+        if !r.gpus.is_empty() {
+            // The GPUs are back with the host: restart the desktop on all of them.
+            desktop("stop");
+            desktop_gpus(None);
+            desktop("start");
         }
         Self::resume_all(lv, &r.displaced);
         tracing::info!("modo rendimiento de «{}» terminado; {} VM(s) restauradas", r.name, r.displaced.len());
@@ -471,13 +554,10 @@ mod tests {
     #[test]
     fn memory_sizing() {
         let g = 1024 * MIB;
-        // 32 GiB host, 30 free: keep 3.2 GiB for the host.
-        assert_eq!(perf_memory_kib(32 * g, 30 * g, 8 * g) / MIB, 29491);
-        // Little free memory: limited by what is available.
-        assert_eq!(perf_memory_kib(16 * g, 6 * g, 2 * g), 6 * g - 256 * MIB);
+        // 15 GiB free on a 16 GiB machine → ≈14.4 GiB for the guest.
+        assert_eq!(perf_memory_kib(15 * g, 2 * g) / MIB, 14714);
         // Never less than the VM normally has.
-        assert_eq!(perf_memory_kib(8 * g, 2 * g, 4 * g), 4 * g);
-        assert_eq!(host_reserve_kib(8 * g), 1536 * MIB);
+        assert_eq!(perf_memory_kib(2 * g, 4 * g), 4 * g);
     }
 
     #[test]

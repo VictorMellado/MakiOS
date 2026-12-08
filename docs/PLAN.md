@@ -147,6 +147,21 @@ Solución completa: agente en el invitado (SPICE vdagent) → pendiente.
 - [ ] Hugepages y aislamiento del anfitrión (`isolcpus`) para el modo rendimiento
 - [ ] GPU passthrough en hardware real (aquí no hay IOMMU activo ni segunda GPU)
 
+### 0.6.0 — Imágenes, memoria y correcciones de las pruebas en hardware real
+- [x] Imágenes ISO desde MakiOS: catálogo (Ubuntu, Fedora, Mint, Debian, Arch, Alpine) que lee los índices
+      oficiales y elige la última versión; descarga desde cualquier URL; importar desde USB (montaje solo
+      lectura); borrar; progreso y cancelación. Windows: instrucciones (no hay enlace directo estable)
+- [x] Con una VM en modo rendimiento, las VMs nuevas se crean apagadas
+- [x] Crear VM: al cambiar de sistema se aplican sus valores recomendados salvo los tocados a mano
+- [x] RAM del modo rendimiento según lo realmente libre (tras guardar las demás VMs y, con GPU, parar el
+      escritorio) menos lo que necesita QEMU (~160 MiB + 1,5 %) y 256 MiB de margen; la interfaz muestra
+      la misma cifra que se aplicará
+- [x] Con GPU en modo rendimiento, el escritorio se para (el compositor abre todas las GPUs y bloquearía
+      la de la VM) y vuelve limitado a las GPUs que conserva el anfitrión (`WLR_DRM_DEVICES`)
+- [x] MakiOS más ligero: el live ya no copia el firmware a la RAM (lo lee del modloop del USB; el instalador
+      añade el que necesita el equipo), WebKit con modo de bajo consumo y límite de memoria, 2 consolas
+      de texto en vez de 5. Live en VM de 4 GiB: +463 MB libres (2 099 → 2 562 MB)
+
 ### Nivel 4 — Escritorio avanzado
 - [ ] Integración de aplicaciones invitadas (modo integrado)
 - [ ] Transiciones animadas entre sesiones
