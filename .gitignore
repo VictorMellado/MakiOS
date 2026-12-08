@@ -1,5 +1,44 @@
+# ---- Resultados de compilación -------------------------------------------
+# ISOs y repositorio apk generados por scripts/build-iso.sh
+out/
+*.iso
+*.img
+*.apk
+
+# Rust (makid)
 makid/target/
-ui/node_modules/
+**/*.rs.bk
+
+# Interfaz (Node / Vite)
+node_modules/
 ui/dist/
 *.tsbuildinfo
-out/
+.vite/
+
+# maki-shell (C)
+shell/maki-shell
+*.o
+
+# ---- Secretos: nunca al repositorio ---------------------------------------
+# Claves de firma del repositorio apk (viven en el volumen Docker makios-keys)
+*.rsa
+*.rsa.pub
+.abuild/
+.env
+.env.*
+*.pem
+*.key
+
+# ---- Entorno local ----------------------------------------------------------
+.claude/settings.local.json
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Registros y temporales
+*.log
+*.tmp
+*.part
