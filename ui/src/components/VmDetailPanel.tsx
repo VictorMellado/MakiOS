@@ -7,6 +7,7 @@ import {
   OS_LABEL,
   STATE_LABEL,
   type DisplayMode,
+  type EngineStatus,
   type HostStatus,
   type LeavePolicy,
   type Media,
@@ -14,12 +15,15 @@ import {
   type VmAction,
 } from "../api";
 import { usePoll } from "../hooks";
+import { DevicesSection } from "./DevicesSection";
 import { OsIcon } from "./OsIcon";
+import { ResourcesSection } from "./ResourcesSection";
 
 interface Props {
   uuid: string;
   host: HostStatus | null;
   session: Session | null;
+  engine: EngineStatus | null;
   onChanged: () => void;
   onDeleted: () => void;
   onOpen: (uuid: string) => void;
@@ -27,7 +31,7 @@ interface Props {
 }
 
 /** Panel de detalle y control de una VM. */
-export function VmDetailPanel({ uuid, host, session, onChanged, onDeleted, onOpen, onSessionPrefs }: Props) {
+export function VmDetailPanel({ uuid, host, session, engine, onChanged, onDeleted, onOpen, onSessionPrefs }: Props) {
   const { data: vm, error, refresh } = usePoll(() => api.vm(uuid), 2000, [uuid]);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -186,7 +190,17 @@ export function VmDetailPanel({ uuid, host, session, onChanged, onDeleted, onOpe
         </>
       )}
 
-      <h3 className="section-title">Recursos</h3>
+      <h3 className="section-title">Perfil y rendimiento</h3>
+      <ResourcesSection
+        vm={vm}
+        engine={engine}
+        onChanged={() => {
+          refresh();
+          onChanged();
+        }}
+      />
+
+      <h3 className="section-title">CPU y memoria</h3>
       <div className="resources">
         <label className="field">
           <span>
@@ -261,6 +275,15 @@ export function VmDetailPanel({ uuid, host, session, onChanged, onDeleted, onOpe
           </li>
         ))}
       </ul>
+
+      <h3 className="section-title">Dispositivos del equipo</h3>
+      <DevicesSection
+        vm={vm}
+        onChanged={() => {
+          refresh();
+          onChanged();
+        }}
+      />
 
       <h3 className="section-title">Zona peligrosa</h3>
       {!confirmDelete ? (

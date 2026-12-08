@@ -271,7 +271,7 @@ kbd { font: 600 11px "JetBrains Mono", ui-monospace, monospace; background: var(
 @keyframes indeterminate { from { left: -35%; } to { left: 100%; } }
 
 /* ---------- barra superior en pantallas estrechas ---------- */
-.topbar > .brand, .topbar > .tabs, .topbar > .live, .topbar > .tray, .topbar > .clock, .topbar > .power { flex: none; }
+.topbar > .brand, .topbar > .tabs, .topbar > .live, .topbar > .perf-chip, .topbar > .tray, .topbar > .clock, .topbar > .power { flex: none; }
 .host { flex: none; }
 @media (max-width: 1280px) {
   .host-meter { min-width: 110px; }
@@ -327,3 +327,22 @@ kbd { font: 600 11px "JetBrains Mono", ui-monospace, monospace; background: var(
 .battery-bolt { position: absolute; left: -11px; color: var(--ok); filter: drop-shadow(0 0 2px rgb(0 0 0 / .8)); }
 .battery-charging { padding-left: 10px; }
 .battery-charging .battery-bolt { left: -1px; }
+
+/* ---------- nivel 3: recursos y dispositivos ---------- */
+.resources-l3 { display: grid; gap: 14px; max-width: 560px; }
+.perf-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 10px; background: var(--panel); }
+.perf-card.on { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); background: color-mix(in srgb, var(--warn) 7%, var(--panel)); }
+.perf-head { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; cursor: pointer; }
+.perf-head > span:nth-child(2) { display: grid; gap: 2px; }
+.perf-bolt { font-size: 20px; }
+.perf-desc { margin: 0; }
+.perf-badge, .perf-mark { color: var(--warn); }
+.perf-mark { margin-right: 4px; }
+.perf-chip { font-size: 12px; font-weight: 700; color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+.live-state { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius); background: var(--panel-2); font-size: 13px; }
+.device-picker { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; max-width: 760px; }
+.device-picker h4 { margin: 6px 0 0; font-size: 13px; }
+.dev-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dev-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.dev-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devices { display: grid; gap: 10px; }

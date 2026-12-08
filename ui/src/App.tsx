@@ -31,6 +31,7 @@ export default function App() {
   const host = usePoll(api.host, 3000);
   const sv = usePoll(api.sessions, 1500);
   const system = usePoll(api.system, 30000);
+  const engine = usePoll(api.resources, 3000);
   const [installing, setInstalling] = useState(false);
   const [view, setView] = useState<HomeView>("launcher");
   const [adminSelected, setAdminSelected] = useState<string | null>(null);
@@ -213,6 +214,7 @@ export default function App() {
         onActivate={activate}
         onHome={goHome}
         system={system.data}
+        perfVm={sessions.find((s) => s.uuid === engine.data?.performance_vm)?.name ?? null}
         onInstall={() => {
           setInstalling(true);
           if (active) goHome();
@@ -237,6 +239,7 @@ export default function App() {
           <Admin
             host={host.data}
             sessions={sessions}
+            engine={engine.data}
             selected={adminSelected}
             onSelect={setAdminSelected}
             onCreate={() => setCreating(true)}

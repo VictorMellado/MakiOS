@@ -93,6 +93,8 @@ El escritorio está en tty1 (Ctrl+Alt+F1). Registro: /var/log/makid.log y /var/l
 EOF
 
 rc_add devfs sysinit
+# cgroups v2: prioridades de CPU y límites de las VMs (perfiles de recursos).
+rc_add cgroups sysinit
 rc_add modloop sysinit
 rc_add dmesg sysinit
 rc_add udev sysinit

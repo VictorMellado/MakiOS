@@ -34,7 +34,7 @@ FROM ${ALPINE} AS runtime
 RUN apk add --no-cache \
       libvirt-daemon libvirt-qemu qemu-system-x86_64 qemu-img qemu-hw-display-virtio-vga \
       qemu-hw-display-virtio-gpu qemu-hw-usb-host \
-      libvirt-client dnsmasq iptables nftables dbus tini ovmf swtpm \
+      libvirt-client dnsmasq iptables nftables dbus tini ovmf swtpm hwdata-pci hwdata-usb \
     && mkdir -p /var/lib/libvirt/isos /var/lib/libvirt/images
 COPY --from=makid-build /usr/local/bin/makid /usr/bin/makid
 COPY --from=ui-build /src/ui/dist /usr/share/makios/ui

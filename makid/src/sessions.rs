@@ -120,6 +120,11 @@ impl SessionManager {
         }
     }
 
+    /// UUID of the focused session, if any.
+    pub fn active(&self) -> Option<String> {
+        self.store.lock().unwrap().active.clone()
+    }
+
     /// Current view. Forgets sessions of VMs that no longer exist.
     pub fn view(&self, lv: &Libvirt) -> ApiResult<SessionsView> {
         let vms = lv.list_vms()?;

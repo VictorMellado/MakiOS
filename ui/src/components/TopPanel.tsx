@@ -17,11 +17,12 @@ interface Props {
   onActivate: (uuid: string) => void;
   onHome: () => void;
   system: SystemInfo | null;
+  perfVm: string | null;
   onInstall: () => void;
 }
 
 /** Desktop top panel: navigation, open sessions (dock), host status and clock. */
-export function TopPanel({ host: h, view, onView, dock, active, onActivate, onHome, system, onInstall }: Props) {
+export function TopPanel({ host: h, view, onView, dock, active, onActivate, onHome, system, perfVm, onInstall }: Props) {
   const now = useClock();
   const memUsedPct = h ? ((h.memory_total_kib - h.memory_available_kib) * 100) / h.memory_total_kib : 0;
 
@@ -67,6 +68,11 @@ export function TopPanel({ host: h, view, onView, dock, active, onActivate, onHo
             />
           </div>
         </div>
+      )}
+      {perfVm && (
+        <span className="perf-chip" title="Esta VM tiene núcleos exclusivos y prioridad máxima">
+          ⚡ {perfVm}
+        </span>
       )}
       {system?.live && (
         <div className="live">

@@ -15,7 +15,9 @@ use virt::storage_vol::StorageVol;
 use virt::sys;
 
 use crate::config::Config;
+use crate::devices::{Devices, HostDev};
 use crate::error::{ApiError, ApiResult};
+use crate::resources::{cpumap, Desired, MemInfo, ResourcePolicy, VmInput, RES_KEY, RES_NS};
 use crate::xml::{self, DiskInfo, DomainSpec, GraphicsInfo, NetworkMode, OsFamily};
 
 /// Information about the virtualization host.
@@ -77,6 +79,8 @@ pub struct VmSummary {
     pub persistent: bool,
     /// Memory state saved to disk ("suspended to disk"); restored on next start.
     pub saved: bool,
+    /// Resource profile and performance mode (Level 3).
+    pub resources: ResourcePolicy,
 }
 
 /// Full VM description.
@@ -86,6 +90,7 @@ pub struct VmDetail {
     pub summary: VmSummary,
     pub disks: Vec<DiskInfo>,
     pub graphics: Option<GraphicsInfo>,
+    pub hostdevs: Vec<HostDev>,
 }
 
 /// Request to create a VM.
@@ -262,6 +267,7 @@ impl Libvirt {
             autostart: dom.autostart().unwrap_or(false),
             persistent: dom.is_persistent().unwrap_or(false),
             saved: dom.has_managed_save(0).unwrap_or(false),
+            resources: Self::read_policy(dom, sys::VIR_DOMAIN_AFFECT_CONFIG),
         };
         Ok((summary, xml_info))
     }
@@ -285,7 +291,7 @@ impl Libvirt {
         let conn = self.conn()?;
         let dom = self.domain(&conn, uuid)?;
         let (summary, x) = self.summarize(&dom)?;
-        Ok(VmDetail { summary, disks: x.disks, graphics: x.graphics })
+        Ok(VmDetail { summary, disks: x.disks, graphics: x.graphics, hostdevs: x.hostdevs })
     }
 
     /// Ensures the configured storage pool exists and is active.
@@ -520,6 +526,235 @@ impl Libvirt {
         dom.update_device_flags(&dev_xml, flags as _)?;
         tracing::info!("medio de {uuid}: {}", iso_path.as_deref().unwrap_or("expulsado"));
         self.vm(uuid)
+    }
+
+    // ---- host devices (Level 3) ------------------------------------------
+
+    /// Which VM has each passed-through device (by VM name).
+    pub fn assigned_devices(&self) -> ApiResult<HashMap<HostDev, String>> {
+        let conn = self.conn()?;
+        let mut out = HashMap::new();
+        for dom in conn.list_all_domains(0)? {
+            let (Ok(name), Ok(xml)) = (dom.name(), dom.xml_desc(sys::VIR_DOMAIN_XML_INACTIVE as _)) else { continue };
+            if let Ok(info) = xml::parse_domain(&xml) {
+                for h in info.hostdevs {
+                    out.insert(h, name.clone());
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Gives a host device to a VM. Returns the VM plus warnings for the user.
+    pub fn attach_hostdev(
+        &self,
+        uuid: &str,
+        dev: HostDev,
+        force: bool,
+        devices: &Devices,
+    ) -> ApiResult<(VmDetail, Vec<String>)> {
+        let conn = self.conn()?;
+        let dom = self.domain(&conn, uuid)?;
+        let vm_name = dom.name()?;
+        let running = dom.is_active()?;
+        let assigned = self.assigned_devices()?;
+        if let Some(owner) = assigned.get(&dev) {
+            return Err(ApiError::Conflict(format!("ese dispositivo ya está asignado a «{owner}»")));
+        }
+        let mut warnings = Vec::new();
+        let mut to_attach = vec![dev.clone()];
+
+        match &dev {
+            HostDev::Pci { address } => {
+                if running {
+                    return Err(ApiError::Conflict("apaga la VM para asignarle un dispositivo PCI".into()));
+                }
+                if !devices.iommu_enabled() {
+                    return Err(ApiError::Conflict(
+                        "el IOMMU está desactivado: activa VT-d / AMD-Vi en la BIOS (MakiOS ya arranca con \
+                         intel_iommu=on iommu=pt)"
+                            .into(),
+                    ));
+                }
+                let pci = devices.pci(&assigned);
+                let d = pci
+                    .iter()
+                    .find(|d| &d.address == address)
+                    .ok_or_else(|| ApiError::NotFound(format!("no existe el dispositivo PCI {address}")))?;
+                if d.iommu_group.is_none() {
+                    return Err(ApiError::Conflict(format!("{address} no pertenece a ningún grupo IOMMU")));
+                }
+                if d.boot_vga && !force {
+                    return Err(ApiError::Conflict(
+                        "es la tarjeta gráfica con la que arranca este equipo: si se la das a la VM, MakiOS se \
+                         quedará sin pantalla mientras la VM esté encendida. Confírmalo para continuar."
+                            .into(),
+                    ));
+                }
+                // Other functions of the same card (e.g. the GPU's HDMI audio) go with it.
+                let slot = &address[..address.len() - 1];
+                for m in &d.group_members {
+                    let member = pci.iter().find(|p| &p.address == m);
+                    if m.starts_with(slot) && member.is_some_and(|p| p.assigned_to.is_none()) {
+                        to_attach.push(HostDev::Pci { address: m.clone() });
+                    } else if member.is_some() {
+                        warnings.push(format!(
+                            "{m} comparte el grupo IOMMU {} y no se podrá usar en el anfitrión mientras la VM \
+                             esté encendida",
+                            d.iommu_group.unwrap_or(0)
+                        ));
+                    }
+                }
+            }
+            HostDev::Usb { vendor_id, product_id } => {
+                let usb = devices.usb(&assigned);
+                let d = usb.iter().find(|u| &u.vendor_id == vendor_id && &u.product_id == product_id);
+                if d.is_some_and(|u| u.input) && !force {
+                    return Err(ApiError::Conflict(
+                        "es un dispositivo de entrada (teclado, ratón...): el anfitrión dejará de recibirlo \
+                         mientras la VM lo tenga. Confírmalo para continuar."
+                            .into(),
+                    ));
+                }
+                if d.is_none() {
+                    warnings.push("el dispositivo no está conectado ahora; se usará cuando lo conectes".into());
+                }
+            }
+        }
+
+        let mut flags = sys::VIR_DOMAIN_AFFECT_CONFIG;
+        if running {
+            flags |= sys::VIR_DOMAIN_AFFECT_LIVE;
+        }
+        for d in &to_attach {
+            let xml =
+                d.to_xml().ok_or_else(|| ApiError::BadRequest("identificador de dispositivo no válido".into()))?;
+            dom.attach_device_flags(&xml, flags as _)?;
+        }
+        tracing::info!("dispositivos asignados a «{vm_name}»: {to_attach:?}");
+        Ok((self.vm(uuid)?, warnings))
+    }
+
+    /// Takes a passed-through device back from a VM.
+    pub fn detach_hostdev(&self, uuid: &str, dev: HostDev) -> ApiResult<VmDetail> {
+        let conn = self.conn()?;
+        let dom = self.domain(&conn, uuid)?;
+        let xml = dev.to_xml().ok_or_else(|| ApiError::BadRequest("identificador de dispositivo no válido".into()))?;
+        let running = dom.is_active()?;
+        if running && matches!(dev, HostDev::Pci { .. }) {
+            return Err(ApiError::Conflict("apaga la VM para quitarle un dispositivo PCI".into()));
+        }
+        let mut flags = sys::VIR_DOMAIN_AFFECT_CONFIG;
+        if running {
+            flags |= sys::VIR_DOMAIN_AFFECT_LIVE;
+        }
+        dom.detach_device_flags(&xml, flags as _)?;
+        self.vm(uuid)
+    }
+
+    // ---- resource management (Level 3) --------------------------------
+
+    /// Resource policy stored in the VM's metadata (defaults if none).
+    pub fn policy(&self, uuid: &str) -> ApiResult<ResourcePolicy> {
+        let conn = self.conn()?;
+        let dom = self.domain(&conn, uuid)?;
+        Ok(Self::read_policy(&dom, sys::VIR_DOMAIN_AFFECT_CONFIG))
+    }
+
+    fn read_policy(dom: &Domain, flags: u32) -> ResourcePolicy {
+        dom.metadata(sys::VIR_DOMAIN_METADATA_ELEMENT as i32, Some(RES_NS), flags)
+            .map(|x| ResourcePolicy::from_xml(&x))
+            .unwrap_or_default()
+    }
+
+    pub fn set_policy(&self, uuid: &str, policy: &ResourcePolicy) -> ApiResult<()> {
+        let conn = self.conn()?;
+        let dom = self.domain(&conn, uuid)?;
+        if let Some(min) = policy.min_memory_mib {
+            let max_mib = dom.max_memory()? / KIB_PER_MIB;
+            if min < 256 || min > max_mib {
+                return Err(ApiError::BadRequest(format!("la memoria mínima debe estar entre 256 y {max_mib} MiB")));
+            }
+        }
+        let mut flags = sys::VIR_DOMAIN_AFFECT_CONFIG;
+        if dom.is_active()? {
+            flags |= sys::VIR_DOMAIN_AFFECT_LIVE;
+        }
+        dom.set_metadata(
+            sys::VIR_DOMAIN_METADATA_ELEMENT as i32,
+            Some(&policy.to_xml()),
+            Some(RES_KEY),
+            Some(RES_NS),
+            flags,
+        )?;
+        tracing::info!("política de recursos de {uuid}: {policy:?}");
+        Ok(())
+    }
+
+    /// Running (or paused) VMs with what the resource planner needs.
+    pub fn resource_inputs(&self) -> ApiResult<Vec<VmInput>> {
+        let conn = self.conn()?;
+        let mut out = Vec::new();
+        for dom in conn.list_all_domains(sys::VIR_CONNECT_LIST_DOMAINS_ACTIVE)? {
+            let (Ok(uuid), Ok(info)) = (dom.uuid_string(), dom.info()) else { continue };
+            let paused = VmState::from_libvirt(info.state) == VmState::Paused;
+            let used_kib = dom.memory_stats(0).ok().and_then(|stats| {
+                let get = |tag: u32| stats.iter().find(|s| s.tag == tag).map(|s| s.val);
+                let available = get(sys::VIR_DOMAIN_MEMORY_STAT_AVAILABLE as u32)?;
+                let free = get(sys::VIR_DOMAIN_MEMORY_STAT_USABLE as u32)
+                    .or_else(|| get(sys::VIR_DOMAIN_MEMORY_STAT_UNUSED as u32))?;
+                Some(available.saturating_sub(free))
+            });
+            out.push(VmInput {
+                policy: Self::read_policy(&dom, sys::VIR_DOMAIN_AFFECT_LIVE),
+                vcpus: info.nr_virt_cpu,
+                paused,
+                mem: MemInfo { max_kib: info.max_mem, current_kib: info.memory, used_kib },
+                uuid,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Applies the parts of `want` that differ from `have` to a running VM.
+    /// Returns whether CPU weights could be applied (false without cgroups).
+    pub fn apply_desired(
+        &self,
+        uuid: &str,
+        want: &Desired,
+        have: Option<&Desired>,
+        host_cpus: u32,
+        try_shares: bool,
+    ) -> ApiResult<bool> {
+        let conn = self.conn()?;
+        let dom = self.domain(&conn, uuid)?;
+        let live = sys::VIR_DOMAIN_AFFECT_LIVE;
+        if have.is_none() {
+            // Ask the guest balloon driver for memory statistics every 5 s.
+            let _ = dom.set_memory_stats_period(5, live as _);
+        }
+        if have.map(|h| &h.vcpu_pins) != Some(&want.vcpu_pins) {
+            for (i, cpus) in want.vcpu_pins.iter().enumerate() {
+                dom.pin_vcpu_flags(i as u32, &cpumap(cpus, host_cpus), live)?;
+            }
+        }
+        if have.map(|h| &h.emulator_pin) != Some(&want.emulator_pin) && !want.emulator_pin.is_empty() {
+            dom.pin_emulator(&cpumap(&want.emulator_pin, host_cpus), live)?;
+        }
+        if let Some(kib) = want.memory_kib {
+            if have.and_then(|h| h.memory_kib) != Some(kib) {
+                dom.set_memory_flags(kib, live as _)?;
+            }
+        }
+        let mut shares_ok = true;
+        if try_shares && have.map(|h| h.shares) != Some(want.shares) {
+            let info = virt::domain::SchedulerInfo { cpu_shares: Some(want.shares), ..Default::default() };
+            if let Err(e) = dom.set_scheduler_parameters_flags(&info, live as _) {
+                tracing::debug!("cpu_shares no aplicable: {}", e.message());
+                shares_ok = false;
+            }
+        }
+        Ok(shares_ok)
     }
 
     /// Returns the (address, port) of the VM's running VNC server.

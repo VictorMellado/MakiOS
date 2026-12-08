@@ -1,10 +1,11 @@
-import { formatMib, STATE_LABEL, type DisplayMode, type HostStatus, type LeavePolicy, type Session } from "../api";
+import { formatMib, STATE_LABEL, type DisplayMode, type EngineStatus, type HostStatus, type LeavePolicy, type Session } from "../api";
 import { OsIcon } from "./OsIcon";
 import { VmDetailPanel } from "./VmDetailPanel";
 
 interface Props {
   host: HostStatus | null;
   sessions: Session[];
+  engine: EngineStatus | null;
   selected: string | null;
   onSelect: (uuid: string | null) => void;
   onCreate: () => void;
@@ -14,7 +15,7 @@ interface Props {
 }
 
 /** Management view: list of VMs and the detail/configuration panel. */
-export function Admin({ host, sessions, selected, onSelect, onCreate, onChanged, onOpen, onSessionPrefs }: Props) {
+export function Admin({ host, sessions, engine, selected, onSelect, onCreate, onChanged, onOpen, onSessionPrefs }: Props) {
   const current = selected && sessions.some((v) => v.uuid === selected) ? selected : (sessions[0]?.uuid ?? null);
   const runningCount = sessions.filter((v) => v.state === "running").length;
 
@@ -33,7 +34,10 @@ export function Admin({ host, sessions, selected, onSelect, onCreate, onChanged,
               <button className={`vm-item ${vm.uuid === current ? "selected" : ""}`} onClick={() => onSelect(vm.uuid)}>
                 <OsIcon os={vm.os} />
                 <span className="vm-item-text">
-                  <span className="vm-name">{vm.name}</span>
+                  <span className="vm-name">
+                    {vm.resources.performance && <span title="Modo rendimiento">⚡ </span>}
+                    {vm.name}
+                  </span>
                   <span className="muted small">
                     {vm.vcpus} vCPU · {formatMib(vm.memory_mib)}
                   </span>
@@ -55,6 +59,7 @@ export function Admin({ host, sessions, selected, onSelect, onCreate, onChanged,
           uuid={current}
           host={host}
           session={sessions.find((s) => s.uuid === current) ?? null}
+          engine={engine}
           onChanged={onChanged}
           onDeleted={() => {
             onSelect(null);

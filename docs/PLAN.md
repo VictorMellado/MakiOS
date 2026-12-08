@@ -119,13 +119,24 @@ durante el arranque. Al redimensionar en caliente depende del invitado: con `vir
 un cambio por detrás (avisa del cambio antes de recibir el EDID nuevo); Windows necesita el driver virtio-win.
 Solución completa: agente en el invitado (SPICE vdagent) → pendiente.
 
-### Nivel 3 — Gestión de recursos
-- [ ] Perfil estático: vCPU pinning, memoria fija, hugepages opcionales
-- [ ] Perfil dinámico: `cpu_shares`/cgroups, balloon de memoria, ajuste en caliente
-- [ ] Modo rendimiento: prioridad cgroup, pinning exclusivo, suspensión de otras VMs
-- [ ] GPU passthrough (VFIO) + Looking Glass (compilar para Alpine: no está empaquetado)
-- [ ] Asignación de USB/PCI desde la UI
-- [ ] Benchmarks de las configuraciones
+### Nivel 3 — Gestión de recursos (0.5.0)
+- [x] Política de recursos por VM guardada en sus metadatos de libvirt (`makires`)
+- [x] Perfil estático: toda la RAM siempre; núcleos dedicados opcionales (1 vCPU = 1 núcleo)
+- [x] Perfil dinámico: balloon según el uso real (mín.–máx., margen 25 % + 384 MiB; se contiene si
+      el anfitrión va justo de RAM); más CPU (peso 2048) para el sistema en uso
+- [x] Modo rendimiento: núcleos exclusivos (el anfitrión conserva el núcleo 0), peso 8192, toda la RAM;
+      las demás VMs bajan a peso 128 y a los núcleos restantes, o se pausan / guardan en disco;
+      se restauran al salir del modo
+- [x] Motor de recursos en makid: concilia estado deseado y real cada 3 s y al instante tras cambios
+- [x] Dispositivos del equipo: PCI con grupos IOMMU y nombres (`pci.ids`), USB (`usb.ids`);
+      asignación `hostdev managed='yes'` (libvirt pasa el dispositivo a vfio-pci al arrancar)
+- [x] Protecciones: IOMMU obligatorio, GPU de arranque del anfitrión y dispositivos de entrada
+      solo con confirmación, PCI solo con la VM apagada, funciones hermanas (audio HDMI) juntas
+- [x] Sistema: `intel_iommu=on iommu=pt` en la ISO y en el instalado, módulos VFIO, servicio `cgroups`
+- [x] Evaluación reproducible: `scripts/eval-resources.sh` → [`docs/EVALUACION.md`](EVALUACION.md)
+- [ ] Looking Glass (pantalla de una VM con GPU propia sin cable/monitor extra) — no empaquetado en Alpine
+- [ ] Hugepages y aislamiento del anfitrión (`isolcpus`) para el modo rendimiento
+- [ ] GPU passthrough en hardware real (aquí no hay IOMMU activo ni segunda GPU)
 
 ### Nivel 4 — Escritorio avanzado
 - [ ] Integración de aplicaciones invitadas (modo integrado)

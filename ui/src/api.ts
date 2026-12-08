@@ -33,6 +33,68 @@ export interface VmSummary {
   persistent: boolean;
   /** Estado guardado en disco; se restaura al iniciar. */
   saved: boolean;
+  resources: ResourcePolicy;
+}
+
+export type Profile = "static" | "dynamic";
+export type OthersPolicy = "lower" | "pause" | "save";
+
+export interface ResourcePolicy {
+  profile: Profile;
+  dedicated_cpus: boolean;
+  min_memory_mib: number | null;
+  performance: boolean;
+  others: OthersPolicy;
+}
+
+export interface DesiredState {
+  vcpu_pins: number[][];
+  emulator_pin: number[];
+  shares: number;
+  memory_kib: number | null;
+}
+
+export interface EngineStatus {
+  host_cpus: number[];
+  housekeeping: number[];
+  cpu_weights: boolean | null;
+  performance_vm: string | null;
+  displaced: [string, "paused" | "saved"][];
+  vms: Record<string, DesiredState>;
+  last_error: string | null;
+}
+
+export type HostDev = { type: "pci"; address: string } | { type: "usb"; vendor_id: string; product_id: string };
+
+export interface PciDevice {
+  address: string;
+  vendor_id: string;
+  device_id: string;
+  vendor: string | null;
+  name: string | null;
+  kind: "gpu" | "audio" | "usb" | "network" | "storage" | "other";
+  driver: string | null;
+  iommu_group: number | null;
+  group_members: string[];
+  boot_vga: boolean;
+  assigned_to: string | null;
+}
+
+export interface UsbDevice {
+  bus: number;
+  device: number;
+  vendor_id: string;
+  product_id: string;
+  manufacturer: string | null;
+  product: string | null;
+  input: boolean;
+  assigned_to: string | null;
+}
+
+export interface HostDevices {
+  iommu: boolean;
+  pci: PciDevice[];
+  usb: UsbDevice[];
 }
 
 export interface Session extends VmSummary {
@@ -61,6 +123,7 @@ export interface GraphicsInfo {
 export interface VmDetail extends VmSummary {
   disks: DiskInfo[];
   graphics: GraphicsInfo | null;
+  hostdevs: HostDev[];
 }
 
 export interface Media {
@@ -190,6 +253,12 @@ export const api = {
   action: (uuid: string, action: VmAction) => request<void>("POST", `/api/vms/${uuid}/actions/${action}`),
   remove: (uuid: string, removeDisks: boolean) =>
     request<void>("DELETE", `/api/vms/${uuid}?remove_disks=${removeDisks}`),
+  resources: () => request<EngineStatus>("GET", "/api/resources"),
+  setPolicy: (uuid: string, policy: ResourcePolicy) => request<ResourcePolicy>("PUT", `/api/vms/${uuid}/resources`, policy),
+  hostDevices: () => request<HostDevices>("GET", "/api/host/devices"),
+  attachDevice: (uuid: string, dev: HostDev, force = false) =>
+    request<{ vm: VmDetail; warnings: string[] }>("POST", `/api/vms/${uuid}/devices`, { ...dev, force }),
+  detachDevice: (uuid: string, dev: HostDev) => request<VmDetail>("POST", `/api/vms/${uuid}/devices/remove`, dev),
   setMedia: (uuid: string, isoPath: string | null) =>
     request<VmDetail>("POST", `/api/vms/${uuid}/media`, { iso_path: isoPath }),
   system: () => request<SystemInfo>("GET", "/api/system"),
@@ -236,6 +305,25 @@ export const LEAVE_LABEL: Record<LeavePolicy, string> = {
 };
 
 export const MODE_LABEL: Record<DisplayMode, string> = { window: "Ventana", fullscreen: "Pantalla completa" };
+
+export const OTHERS_LABEL: Record<OthersPolicy, string> = {
+  lower: "Siguen funcionando con menos prioridad",
+  pause: "Se pausan",
+  save: "Se guardan en disco (libera su RAM)",
+};
+
+/** `[1,2,3,5]` → `1-3, 5` */
+export function formatCpus(cpus: number[]): string {
+  const sorted = [...new Set(cpus)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    parts.push(j > i ? `${sorted[i]}-${sorted[j]}` : `${sorted[i]}`);
+    i = j;
+  }
+  return parts.join(", ");
+}
 
 export const OS_LABEL: Record<OsFamily, string> = { linux: "Linux", windows: "Windows", other: "Otro" };
 

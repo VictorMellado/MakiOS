@@ -9,10 +9,13 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use crate::battery::{Battery, BatteryStatus};
+use crate::devices::{Devices, HostDev, HostDevices};
+use crate::engine::{Engine, EngineStatus};
 use crate::error::ApiResult;
 use crate::host::{self, CpuSampler};
 use crate::libvirt::{Action, CreateVm, HostInfo, Libvirt, Media, UpdateResources, VmDetail, VmSummary};
 use crate::network::{ConnectRequest, Network, NetworkStatus, WifiNetwork};
+use crate::resources::ResourcePolicy;
 use crate::sessions::{SessionManager, SessionsView, UpdatePrefs};
 use crate::system::{Disk, InstallRequest, InstallState, PowerAction, System, SystemInfo};
 
@@ -23,6 +26,8 @@ pub struct AppState {
     pub system: System,
     pub network: Network,
     pub battery: Battery,
+    pub engine: Engine,
+    pub devices: Devices,
     pub cpu: CpuSampler,
 }
 
@@ -64,6 +69,67 @@ async fn get_vm(State(s): State<Shared>, Path(uuid): Path<String>) -> ApiResult<
     blocking(&s, move |s| s.libvirt.vm(&uuid).map(Json)).await
 }
 
+async fn get_resources(State(s): State<Shared>, Path(uuid): Path<String>) -> ApiResult<Json<ResourcePolicy>> {
+    blocking(&s, move |s| s.libvirt.policy(&uuid).map(Json)).await
+}
+
+async fn put_resources(
+    State(s): State<Shared>,
+    Path(uuid): Path<String>,
+    Json(policy): Json<ResourcePolicy>,
+) -> ApiResult<Json<ResourcePolicy>> {
+    let p = blocking(&s, move |s| s.libvirt.set_policy(&uuid, &policy).map(|_| policy)).await?;
+    s.engine.kick();
+    Ok(Json(p))
+}
+
+async fn host_devices(State(s): State<Shared>) -> ApiResult<Json<HostDevices>> {
+    blocking(&s, |s| {
+        let assigned = s.libvirt.assigned_devices()?;
+        Ok(Json(s.devices.list(&assigned)))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct AttachRequest {
+    #[serde(flatten)]
+    device: HostDev,
+    #[serde(default)]
+    force: bool,
+}
+
+#[derive(Serialize)]
+struct AttachResponse {
+    vm: VmDetail,
+    warnings: Vec<String>,
+}
+
+async fn attach_device(
+    State(s): State<Shared>,
+    Path(uuid): Path<String>,
+    Json(req): Json<AttachRequest>,
+) -> ApiResult<Json<AttachResponse>> {
+    blocking(&s, move |s| {
+        s.libvirt
+            .attach_hostdev(&uuid, req.device, req.force, &s.devices)
+            .map(|(vm, warnings)| Json(AttachResponse { vm, warnings }))
+    })
+    .await
+}
+
+async fn detach_device(
+    State(s): State<Shared>,
+    Path(uuid): Path<String>,
+    Json(dev): Json<HostDev>,
+) -> ApiResult<Json<VmDetail>> {
+    blocking(&s, move |s| s.libvirt.detach_hostdev(&uuid, dev).map(Json)).await
+}
+
+async fn resources_status(State(s): State<Shared>) -> Json<EngineStatus> {
+    Json(s.engine.status())
+}
+
 async fn create_vm(State(s): State<Shared>, Json(req): Json<CreateVm>) -> ApiResult<(StatusCode, Json<VmDetail>)> {
     blocking(&s, move |s| s.libvirt.create_vm(req).map(|v| (StatusCode::CREATED, Json(v)))).await
 }
@@ -95,6 +161,7 @@ async fn vm_action(State(s): State<Shared>, Path((uuid, action)): Path<(String, 
     let action: Action = serde_json::from_value(serde_json::Value::String(action))
         .map_err(|_| crate::error::ApiError::NotFound("acción desconocida".into()))?;
     blocking(&s, move |s| s.libvirt.action(&uuid, action)).await?;
+    s.engine.kick();
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -107,11 +174,15 @@ async fn sessions(State(s): State<Shared>) -> ApiResult<Json<SessionsView>> {
 }
 
 async fn session_home(State(s): State<Shared>) -> ApiResult<Json<SessionsView>> {
-    blocking(&s, |s| s.sessions.home(&s.libvirt).map(Json)).await
+    let v = blocking(&s, |s| s.sessions.home(&s.libvirt).map(Json)).await;
+    s.engine.kick();
+    v
 }
 
 async fn session_activate(State(s): State<Shared>, Path(uuid): Path<String>) -> ApiResult<Json<SessionsView>> {
-    blocking(&s, move |s| s.sessions.activate(&s.libvirt, &uuid).map(Json)).await
+    let v = blocking(&s, move |s| s.sessions.activate(&s.libvirt, &uuid).map(Json)).await;
+    s.engine.kick();
+    v
 }
 
 async fn session_close(State(s): State<Shared>, Path(uuid): Path<String>) -> ApiResult<Json<SessionsView>> {
@@ -238,6 +309,11 @@ pub fn router() -> Router<Shared> {
         .route("/api/network/wifi/disconnect", post(wifi_disconnect))
         .route("/api/network/wifi/forget", post(wifi_forget))
         .route("/api/network/wifi/power", post(wifi_power))
+        .route("/api/vms/{uuid}/resources", get(get_resources).put(put_resources))
+        .route("/api/resources", get(resources_status))
+        .route("/api/host/devices", get(host_devices))
+        .route("/api/vms/{uuid}/devices", post(attach_device))
+        .route("/api/vms/{uuid}/devices/remove", post(detach_device))
         .route("/api/sessions", get(sessions))
         .route("/api/sessions/home", post(session_home))
         .route("/api/sessions/{uuid}", axum::routing::patch(session_update))

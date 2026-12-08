@@ -28,7 +28,8 @@ apk add --quiet sfdisk e2fsprogs dosfstools
 
 step "Particionando, copiando el sistema e instalando el cargador de arranque"
 # -m sys: instalación clásica en disco · -s 0: sin swap · -v: detallado
-ERASE_DISKS="$DISK" setup-disk -v -m sys -s 0 "$DISK"
+# IOMMU activado para poder pasar GPUs/PCI a las VMs (AMD lo trae activo por defecto).
+ERASE_DISKS="$DISK" KERNELOPTS="quiet intel_iommu=on iommu=pt" setup-disk -v -m sys -s 0 "$DISK"
 
 step "Ajustes finales"
 # La raíz es la última partición del disco.

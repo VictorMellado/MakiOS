@@ -28,7 +28,14 @@ export function Launcher({ sessions, pending, onActivate, onManage, onCreate }: 
               <button className="tile-main" onClick={() => onActivate(s.uuid)} disabled={busy}>
                 {i < 9 && <span className="tile-key">{i + 1}</span>}
                 <OsIcon os={s.os} size={64} />
-                <span className="tile-name">{s.name}</span>
+                <span className="tile-name">
+                  {s.resources.performance && (
+                    <span className="perf-mark" title="Modo rendimiento">
+                      ⚡
+                    </span>
+                  )}
+                  {s.name}
+                </span>
                 <span className="tile-meta muted">
                   {OS_LABEL[s.os]} · {s.vcpus} vCPU · {formatMib(s.memory_mib)}
                 </span>
@@ -38,7 +45,9 @@ export function Launcher({ sessions, pending, onActivate, onManage, onCreate }: 
                 </span>
               </button>
               <div className="tile-foot">
-                <span className="muted small">{MODE_LABEL[s.display_mode]}</span>
+                <span className="muted small">
+                  {MODE_LABEL[s.display_mode]} · {s.resources.profile === "static" ? "estático" : "dinámico"}
+                </span>
                 <button className="link" onClick={() => onManage(s.uuid)}>
                   Configurar
                 </button>

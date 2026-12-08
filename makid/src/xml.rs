@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::devices::HostDev;
+
 /// XML namespace for MakiOS metadata stored inside each domain definition.
 pub const MAKI_NS: &str = "https://makios.dev/xmlns/vm/1.0";
 
@@ -197,6 +199,8 @@ pub struct DomainXmlInfo {
     pub os: OsFamily,
     pub disks: Vec<DiskInfo>,
     pub graphics: Option<GraphicsInfo>,
+    /// Host devices passed through to the VM.
+    pub hostdevs: Vec<HostDev>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -236,6 +240,36 @@ pub fn parse_domain(xml: &str) -> Result<DomainXmlInfo, roxmltree::Error> {
                 target: child_attr("target", "dev").unwrap_or_default(),
                 source: child_attr("source", "file").or_else(|| child_attr("source", "dev")),
             });
+        }
+        for h in devices.children().filter(|n| n.has_tag_name("hostdev")) {
+            let Some(src) = h.children().find(|n| n.has_tag_name("source")) else { continue };
+            let child = |tag: &str| src.children().find(|n| n.has_tag_name(tag));
+            let hex = |v: Option<&str>, width: usize| {
+                v.map(|v| format!("{:0width$x}", u32::from_str_radix(v.trim_start_matches("0x"), 16).unwrap_or(0)))
+            };
+            match h.attribute("type") {
+                Some("pci") => {
+                    if let Some(a) = child("address") {
+                        if let (Some(d), Some(b), Some(s), Some(f)) = (
+                            hex(a.attribute("domain"), 4),
+                            hex(a.attribute("bus"), 2),
+                            hex(a.attribute("slot"), 2),
+                            hex(a.attribute("function"), 1),
+                        ) {
+                            info.hostdevs.push(HostDev::Pci { address: format!("{d}:{b}:{s}.{f}") });
+                        }
+                    }
+                }
+                Some("usb") => {
+                    if let (Some(v), Some(p)) = (
+                        hex(child("vendor").and_then(|n| n.attribute("id")), 4),
+                        hex(child("product").and_then(|n| n.attribute("id")), 4),
+                    ) {
+                        info.hostdevs.push(HostDev::Usb { vendor_id: v, product_id: p });
+                    }
+                }
+                _ => {}
+            }
         }
         if let Some(g) = devices
             .children()
@@ -292,6 +326,21 @@ mod tests {
     fn name_is_escaped() {
         let xml = render_domain(&spec(OsFamily::Linux));
         assert!(xml.contains("<name>test&lt;&amp;&gt;</name>"));
+    }
+
+    #[test]
+    fn hostdevs_are_parsed() {
+        let xml = "<domain><devices>\
+            <hostdev mode='subsystem' type='pci' managed='yes'><source>\
+            <address domain='0x0000' bus='0x01' slot='0x00' function='0x1'/></source></hostdev>\
+            <hostdev mode='subsystem' type='usb' managed='yes'><source>\
+            <vendor id='0x046d'/><product id='0xc52b'/></source></hostdev></devices></domain>";
+        let h = parse_domain(xml).unwrap().hostdevs;
+        assert_eq!(h[0], HostDev::Pci { address: "0000:01:00.1".into() });
+        assert_eq!(h[1], HostDev::Usb { vendor_id: "046d".into(), product_id: "c52b".into() });
+        // Round trip through our own generator.
+        let again = format!("<domain><devices>{}</devices></domain>", h[0].to_xml().unwrap());
+        assert_eq!(parse_domain(&again).unwrap().hostdevs[0], h[0]);
     }
 
     #[test]

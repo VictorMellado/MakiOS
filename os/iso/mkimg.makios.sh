@@ -6,7 +6,7 @@ profile_makios() {
 	desc="MakiOS live: escritorio centrado en la virtualización (KVM/QEMU + libvirt)"
 	arch="x86_64"
 	kernel_flavors="lts"
-	kernel_cmdline="quiet"
+	kernel_cmdline="quiet intel_iommu=on iommu=pt"
 	boot_addons="amd-ucode intel-ucode"
 	initfs_cmdline="modules=loop,squashfs,sd-mod,usb-storage quiet"
 	hostname="makios"

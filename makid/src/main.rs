@@ -7,10 +7,13 @@ mod api;
 mod battery;
 mod config;
 mod console;
+mod devices;
+mod engine;
 mod error;
 mod host;
 mod libvirt;
 mod network;
+mod resources;
 mod security;
 mod sessions;
 mod system;
@@ -43,6 +46,8 @@ async fn main() -> anyhow::Result<()> {
         system,
         network: network::Network::new(),
         battery: battery::Battery::new(),
+        engine: engine::Engine::default(),
+        devices: devices::Devices::new(),
         cpu: Default::default(),
     });
 
@@ -54,6 +59,8 @@ async fn main() -> anyhow::Result<()> {
             Err(e) => tracing::warn!("libvirt no disponible todavía: {e}"),
         }
     }
+
+    tokio::spawn(engine::Engine::run(state.clone()));
 
     let mut app = api::router().with_state(state);
     if let Some(dir) = ui_dir {
