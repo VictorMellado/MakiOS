@@ -36,6 +36,11 @@ MakiOS real (servicio `cgroups` de OpenRC) se suman los pesos de CPU (prioridad 
 para la VM en rendimiento frente a 128 para el resto), que actúan en los núcleos
 compartidos.
 
+**Verificado en MakiOS 0.5.0** (live, dentro de una VM con KVM anidado): el servicio `cgroups`
+deja activos los controladores `cpuset cpu io memory…`; una VM recién creada tiene
+`cpu_shares` 1024 y, al activar su modo rendimiento, el motor la sube a **8192** y fija sus
+vCPUs en los núcleos exclusivos (1 y 2); `/api/resources` informa `cpu_weights: true`.
+
 ## Memoria (perfil dinámico)
 
 VM Alpine de 768 MiB con perfil dinámico (mínimo 512 MiB): usa ~150 MiB, así que el

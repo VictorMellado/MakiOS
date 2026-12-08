@@ -133,6 +133,7 @@ Solución completa: agente en el invitado (SPICE vdagent) → pendiente.
 - [x] Protecciones: IOMMU obligatorio, GPU de arranque del anfitrión y dispositivos de entrada
       solo con confirmación, PCI solo con la VM apagada, funciones hermanas (audio HDMI) juntas
 - [x] Sistema: `intel_iommu=on iommu=pt` en la ISO y en el instalado, módulos VFIO, servicio `cgroups`
+      (verificado en MakiOS: prioridad 1024 → 8192 al activar el modo rendimiento)
 - [x] Evaluación reproducible: `scripts/eval-resources.sh` → [`docs/EVALUACION.md`](EVALUACION.md)
 - [ ] Looking Glass (pantalla de una VM con GPU propia sin cable/monitor extra) — no empaquetado en Alpine
 - [ ] Hugepages y aislamiento del anfitrión (`isolcpus`) para el modo rendimiento
