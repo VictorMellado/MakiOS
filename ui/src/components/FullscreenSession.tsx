@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Session } from "../api";
+import type { Display, Session } from "../api";
 import { OsIcon } from "./OsIcon";
 import { VmScreen, type VmScreenHandle } from "./VmScreen";
 
@@ -9,6 +9,8 @@ interface Props {
   /** Open sessions, for the edge bar. */
   dock: Session[];
   revealBar: number;
+  /** Screen rectangle to cover (performance mode on one screen); null = everything. */
+  area: Display | null;
   onActivate: (uuid: string) => void;
   onHome: () => void;
   onWindowed: () => void;
@@ -19,7 +21,7 @@ interface Props {
  * Kept mounted while hidden so that switching back is instant.
  * Moving the pointer to the top edge reveals a bar to switch systems.
  */
-export function FullscreenSession({ session, visible, dock, revealBar, onActivate, onHome, onWindowed }: Props) {
+export function FullscreenSession({ session, visible, dock, revealBar, area, onActivate, onHome, onWindowed }: Props) {
   const screen = useRef<VmScreenHandle>(null);
   const [bar, setBar] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -53,7 +55,11 @@ export function FullscreenSession({ session, visible, dock, revealBar, onActivat
   };
 
   return (
-    <div className={`fs-layer ${visible ? "visible" : ""}`} aria-hidden={!visible}>
+    <div
+      className={`fs-layer ${visible ? "visible" : ""}`}
+      aria-hidden={!visible}
+      style={area ? { left: area.x, top: area.y, width: area.width, height: area.height, right: "auto", bottom: "auto" } : undefined}
+    >
       <VmScreen ref={screen} uuid={session.uuid} state={session.state} focused={visible && !bar} resizeGuest />
       <div className="edge-hotzone" onPointerEnter={show} />
       <div className={`edge-bar ${bar ? "shown" : ""}`} onPointerEnter={show} onPointerLeave={() => hideSoon()}>

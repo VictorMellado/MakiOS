@@ -32,6 +32,7 @@ export default function App() {
   const sv = usePoll(api.sessions, 1500);
   const system = usePoll(api.system, 30000);
   const engine = usePoll(api.resources, 3000);
+  const displays = usePoll(api.displays, 10000);
   const [installing, setInstalling] = useState(false);
   const [view, setView] = useState<HomeView>("launcher");
   const [adminSelected, setAdminSelected] = useState<string | null>(null);
@@ -274,6 +275,11 @@ export default function App() {
             visible={s.uuid === active}
             dock={openSessions}
             revealBar={revealBar}
+            area={
+              engine.data?.performance?.uuid === s.uuid && s.resources.perf_screen && !engine.data.performance.host_without_gpu
+                ? (displays.data?.find((d) => d.name === s.resources.perf_screen) ?? null)
+                : null
+            }
             onActivate={activate}
             onHome={goHome}
             onWindowed={() => setPrefs(s.uuid, { display_mode: "window" })}

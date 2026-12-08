@@ -13,8 +13,9 @@ use crate::devices::{Devices, HostDev, HostDevices};
 use crate::engine::{Engine, EngineStatus};
 use crate::error::ApiResult;
 use crate::host::{self, CpuSampler};
-use crate::libvirt::{Action, CreateVm, HostInfo, Libvirt, Media, UpdateResources, VmDetail, VmSummary};
+use crate::libvirt::{Action, CreateVm, HostInfo, Libvirt, Media, UpdateResources, VmDetail, VmState, VmSummary};
 use crate::network::{ConnectRequest, Network, NetworkStatus, WifiNetwork};
+use crate::performance::Performance;
 use crate::resources::ResourcePolicy;
 use crate::sessions::{SessionManager, SessionsView, UpdatePrefs};
 use crate::system::{Disk, InstallRequest, InstallState, PowerAction, System, SystemInfo};
@@ -27,6 +28,7 @@ pub struct AppState {
     pub network: Network,
     pub battery: Battery,
     pub engine: Engine,
+    pub performance: Performance,
     pub devices: Devices,
     pub cpu: CpuSampler,
 }
@@ -126,8 +128,12 @@ async fn detach_device(
     blocking(&s, move |s| s.libvirt.detach_hostdev(&uuid, dev).map(Json)).await
 }
 
+async fn displays() -> Json<Vec<crate::displays::Display>> {
+    Json(crate::displays::list())
+}
+
 async fn resources_status(State(s): State<Shared>) -> Json<EngineStatus> {
-    Json(s.engine.status())
+    Json(s.engine.status(s.performance.active()))
 }
 
 async fn create_vm(State(s): State<Shared>, Json(req): Json<CreateVm>) -> ApiResult<(StatusCode, Json<VmDetail>)> {
@@ -160,7 +166,16 @@ async fn delete_vm(
 async fn vm_action(State(s): State<Shared>, Path((uuid, action)): Path<(String, String)>) -> ApiResult<StatusCode> {
     let action: Action = serde_json::from_value(serde_json::Value::String(action))
         .map_err(|_| crate::error::ApiError::NotFound("acción desconocida".into()))?;
-    blocking(&s, move |s| s.libvirt.action(&uuid, action)).await?;
+    blocking(&s, move |s| {
+        if matches!(action, Action::Start | Action::Resume) {
+            s.performance.guard(&uuid)?;
+            if matches!(action, Action::Start) && s.libvirt.policy(&uuid)?.performance {
+                return s.performance.start(&s.libvirt, &s.devices, &uuid);
+            }
+        }
+        s.libvirt.action(&uuid, action)
+    })
+    .await?;
     s.engine.kick();
     Ok(StatusCode::NO_CONTENT)
 }
@@ -180,7 +195,15 @@ async fn session_home(State(s): State<Shared>) -> ApiResult<Json<SessionsView>> 
 }
 
 async fn session_activate(State(s): State<Shared>, Path(uuid): Path<String>) -> ApiResult<Json<SessionsView>> {
-    let v = blocking(&s, move |s| s.sessions.activate(&s.libvirt, &uuid).map(Json)).await;
+    let v = blocking(&s, move |s| {
+        s.performance.guard(&uuid)?;
+        let vm = s.libvirt.vm(&uuid)?.summary;
+        if vm.resources.performance && matches!(vm.state, VmState::Shutoff | VmState::Crashed) {
+            s.performance.start(&s.libvirt, &s.devices, &uuid)?;
+        }
+        s.sessions.activate(&s.libvirt, &uuid).map(Json)
+    })
+    .await;
     s.engine.kick();
     v
 }
@@ -312,6 +335,7 @@ pub fn router() -> Router<Shared> {
         .route("/api/vms/{uuid}/resources", get(get_resources).put(put_resources))
         .route("/api/resources", get(resources_status))
         .route("/api/host/devices", get(host_devices))
+        .route("/api/displays", get(displays))
         .route("/api/vms/{uuid}/devices", post(attach_device))
         .route("/api/vms/{uuid}/devices/remove", post(detach_device))
         .route("/api/sessions", get(sessions))

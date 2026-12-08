@@ -528,6 +528,19 @@ impl Libvirt {
         self.vm(uuid)
     }
 
+    /// Persistent (inactive) definition of a VM.
+    pub fn inactive_xml(&self, uuid: &str) -> ApiResult<String> {
+        let conn = self.conn()?;
+        Ok(self.domain(&conn, uuid)?.xml_desc(sys::VIR_DOMAIN_XML_INACTIVE as _)?)
+    }
+
+    /// (Re)defines a VM from XML.
+    pub fn define_xml(&self, xml: &str) -> ApiResult<()> {
+        let conn = self.conn()?;
+        conn.define_domain_xml(xml)?;
+        Ok(())
+    }
+
     // ---- host devices (Level 3) ------------------------------------------
 
     /// Which VM has each passed-through device (by VM name).

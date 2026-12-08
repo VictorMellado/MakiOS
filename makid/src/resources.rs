@@ -10,9 +10,10 @@
 //!   (balloon never shrunk) and, optionally, vCPUs pinned to dedicated cores.
 //! * **Dynamic** — the balloon follows the guest's real memory needs between a
 //!   minimum and the configured maximum, and the VM in focus gets more CPU.
-//! * **Performance mode** — overrides both: the VM gets exclusive cores (the
-//!   host keeps a housekeeping core), top CPU priority and all its memory;
-//!   other VMs are deprioritised, paused or saved to disk.
+//! * **Performance mode** — the VM takes the whole machine: it is started with
+//!   every host core, almost all the RAM and the chosen GPUs, after every other
+//!   VM has been saved to disk (see `performance.rs`). Live, its vCPUs are
+//!   pinned 1:1 over all cores with the top CPU weight.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -30,19 +31,7 @@ pub enum Profile {
     Dynamic,
 }
 
-/// What happens to the other VMs while one is in performance mode.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum OthersPolicy {
-    /// Keep running with minimum priority, away from the dedicated cores.
-    #[default]
-    Lower,
-    Pause,
-    /// Save to disk (frees their RAM).
-    Save,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct ResourcePolicy {
     pub profile: Profile,
     /// Static: pin each vCPU to its own host core.
@@ -51,10 +40,15 @@ pub struct ResourcePolicy {
     /// Dynamic: lower bound of the balloon (default: half of the VM's RAM).
     #[serde(default)]
     pub min_memory_mib: Option<u64>,
+    /// Performance mode: the VM takes the whole machine (see `performance.rs`).
     #[serde(default)]
     pub performance: bool,
+    /// Performance mode: host GPUs (PCI addresses) given to the VM.
     #[serde(default)]
-    pub others: OthersPolicy,
+    pub perf_gpus: Vec<String>,
+    /// Performance mode: host screen (output name) the VM is shown on; None = all.
+    #[serde(default)]
+    pub perf_screen: Option<String>,
 }
 
 impl ResourcePolicy {
@@ -63,14 +57,13 @@ impl ResourcePolicy {
             Profile::Static => "static",
             Profile::Dynamic => "dynamic",
         };
-        let others = match self.others {
-            OthersPolicy::Lower => "lower",
-            OthersPolicy::Pause => "pause",
-            OthersPolicy::Save => "save",
-        };
         let min = self.min_memory_mib.map(|m| format!(" min-memory-mib='{m}'")).unwrap_or_default();
+        let screen =
+            self.perf_screen.as_ref().map(|s| format!(" screen='{}'", crate::xml::escape(s))).unwrap_or_default();
+        let gpus: String =
+            self.perf_gpus.iter().map(|g| format!("<gpu address='{}'/>", crate::xml::escape(g))).collect();
         format!(
-            "<resources profile='{profile}' dedicated-cpus='{}' performance='{}' others='{others}'{min}/>",
+            "<resources profile='{profile}' dedicated-cpus='{}' performance='{}'{min}{screen}>{gpus}</resources>",
             yes_no(self.dedicated_cpus),
             yes_no(self.performance)
         )
@@ -86,11 +79,12 @@ impl ResourcePolicy {
             dedicated_cpus: attr("dedicated-cpus") == "yes",
             min_memory_mib: attr("min-memory-mib").parse().ok(),
             performance: attr("performance") == "yes",
-            others: match attr("others") {
-                "pause" => OthersPolicy::Pause,
-                "save" => OthersPolicy::Save,
-                _ => OthersPolicy::Lower,
-            },
+            perf_gpus: e
+                .children()
+                .filter(|n| n.has_tag_name("gpu"))
+                .filter_map(|n| n.attribute("address").map(str::to_string))
+                .collect(),
+            perf_screen: e.attribute("screen").filter(|s| !s.is_empty()).map(str::to_string),
         }
     }
 }
@@ -175,17 +169,9 @@ pub fn min_memory_kib(p: &ResourcePolicy, max_kib: u64) -> u64 {
     wanted.clamp(FLOOR_KIB.min(max_kib), max_kib)
 }
 
-/// Picks the VM that runs in performance mode: the focused one if it asked
-/// for it, otherwise the one already in performance mode, otherwise the first.
-pub fn pick_performance(vms: &[VmInput], focused: Option<&str>, current: Option<&str>) -> Option<String> {
-    let candidates: Vec<&VmInput> = vms.iter().filter(|v| v.policy.performance && !v.paused).collect();
-    let by = |id: Option<&str>| id.and_then(|id| candidates.iter().find(|v| v.uuid == id));
-    by(focused).or_else(|| by(current)).or_else(|| candidates.first()).map(|v| v.uuid.clone())
-}
-
 /// Computes the desired live state for every running VM.
 pub fn plan(host: &HostInput, vms: &[VmInput], focused: Option<&str>, perf: Option<&str>) -> BTreeMap<String, Desired> {
-    let all = host.cpus.clone();
+    let all = if host.cpus.is_empty() { vec![0] } else { host.cpus.clone() };
     let hk = host.housekeeping();
     let dedicable = host.dedicable();
     let mut out = BTreeMap::new();
@@ -195,19 +181,15 @@ pub fn plan(host: &HostInput, vms: &[VmInput], focused: Option<&str>, perf: Opti
     let mut emulator: HashMap<&str, Vec<u32>> = HashMap::new();
     let perf_vm = perf.and_then(|p| vms.iter().find(|v| v.uuid == p));
 
-    if let (Some(p), false) = (perf_vm, dedicable.is_empty()) {
-        // One dedicated core per vCPU (wrapping if it has more vCPUs than cores).
-        let taken: Vec<u32> = dedicable.iter().copied().take(p.vcpus as usize).collect();
-        pins.insert(&p.uuid, (0..p.vcpus as usize).map(|i| vec![dedicable[i % dedicable.len()]]).collect());
-        emulator.insert(&p.uuid, if hk.is_empty() { all.clone() } else { hk.clone() });
-        // Everyone else lives on what is left (at least the housekeeping core).
-        let mut rest: Vec<u32> = all.iter().copied().filter(|c| !taken.contains(c)).collect();
-        if rest.is_empty() {
-            rest = all.clone();
-        }
+    if let Some(p) = perf_vm {
+        // Performance mode: the VM was started with one vCPU per host CPU;
+        // pin them 1:1 over every core. Anything else still running shares
+        // all cores with the lowest priority.
+        pins.insert(&p.uuid, (0..p.vcpus as usize).map(|i| vec![all[i % all.len()]]).collect());
+        emulator.insert(&p.uuid, all.clone());
         for v in vms.iter().filter(|v| v.uuid != p.uuid) {
-            pins.insert(&v.uuid, vec![rest.clone(); v.vcpus as usize]);
-            emulator.insert(&v.uuid, rest.clone());
+            pins.insert(&v.uuid, vec![all.clone(); v.vcpus as usize]);
+            emulator.insert(&v.uuid, all.clone());
         }
     } else {
         // Static VMs with dedicated cores get them in a stable order.
@@ -349,10 +331,14 @@ mod tests {
             dedicated_cpus: true,
             min_memory_mib: Some(1024),
             performance: true,
-            others: OthersPolicy::Save,
+            perf_gpus: vec!["0000:01:00.0".into(), "0000:02:00.0".into()],
+            perf_screen: Some("HDMI-A-1".into()),
         };
         assert_eq!(ResourcePolicy::from_xml(&p.to_xml()), p);
         assert_eq!(ResourcePolicy::from_xml("<garbage"), ResourcePolicy::default());
+        // Older policies (with the removed `others` attribute) still parse.
+        let old = ResourcePolicy::from_xml("<resources profile='static' performance='yes' others='pause'/>");
+        assert!(old.performance && old.perf_gpus.is_empty() && old.perf_screen.is_none());
     }
 
     #[test]
@@ -362,32 +348,16 @@ mod tests {
     }
 
     #[test]
-    fn performance_mode_gets_exclusive_cores() {
+    fn performance_mode_takes_every_core() {
         let h = host(6);
         let perf = ResourcePolicy { performance: true, ..Default::default() };
-        let vms = vec![vm("a", 4, perf), vm("b", 4, ResourcePolicy::default())];
-        let p = pick_performance(&vms, None, None);
-        assert_eq!(p.as_deref(), Some("a"));
-        let d = plan(&h, &vms, None, p.as_deref());
-        // "a": cores 1-4, one each; emulator on the housekeeping core 0.
-        assert_eq!(d["a"].vcpu_pins, vec![vec![1], vec![2], vec![3], vec![4]]);
-        assert_eq!(d["a"].emulator_pin, vec![0]);
+        let vms = vec![vm("a", 6, perf), vm("b", 2, ResourcePolicy::default())];
+        let d = plan(&h, &vms, None, Some("a"));
+        assert_eq!(d["a"].vcpu_pins, (0..6).map(|c| vec![c]).collect::<Vec<_>>());
+        assert_eq!(d["a"].emulator_pin, (0..6).collect::<Vec<_>>());
         assert_eq!(d["a"].shares, SHARES_PERFORMANCE);
         assert_eq!(d["a"].memory_kib, Some(4 << 20));
-        // "b": confined to the cores "a" does not use, lowest priority.
-        assert_eq!(d["b"].vcpu_pins, vec![vec![0, 5]; 4]);
         assert_eq!(d["b"].shares, SHARES_BACKGROUND);
-    }
-
-    #[test]
-    fn focused_performance_vm_wins() {
-        let perf = ResourcePolicy { performance: true, ..Default::default() };
-        let vms = vec![vm("a", 2, perf), vm("b", 2, perf)];
-        assert_eq!(pick_performance(&vms, Some("b"), Some("a")).as_deref(), Some("b"));
-        assert_eq!(pick_performance(&vms, None, Some("b")).as_deref(), Some("b"));
-        let mut paused = vms.clone();
-        paused[0].paused = true;
-        assert_eq!(pick_performance(&paused, Some("a"), None).as_deref(), Some("b"));
     }
 
     #[test]
@@ -419,18 +389,17 @@ mod tests {
         assert_eq!(plan(&h, &[v.clone()], None, None)["d"].memory_kib, Some(4 << 20));
         // Another VM in performance mode: shrink to the minimum.
         let perf = vm("p", 2, ResourcePolicy { performance: true, ..Default::default() });
-        let both = [v, perf];
+        let both = [v.clone(), perf];
         assert_eq!(plan(&h, &both, None, Some("p"))["d"].memory_kib, Some(1024 * MIB));
     }
 
     #[test]
     fn small_hosts_have_no_housekeeping_core() {
         let h = host(2);
-        let perf = ResourcePolicy { performance: true, ..Default::default() };
-        let d = plan(&h, &[vm("a", 2, perf)], None, Some("a"));
-        // No housekeeping core on 2 CPUs: vCPUs still map 1:1, emulator anywhere.
-        assert_eq!(d["a"].vcpu_pins, vec![vec![0], vec![1]]);
-        assert_eq!(d["a"].emulator_pin, vec![0, 1]);
-        assert_eq!(d["a"].shares, SHARES_PERFORMANCE);
+        let ded = ResourcePolicy { dedicated_cpus: true, ..Default::default() };
+        let d = plan(&h, &[vm("s", 2, ded)], None, None);
+        // No housekeeping core on 2 CPUs: still 1:1, emulator anywhere.
+        assert_eq!(d["s"].vcpu_pins, vec![vec![0], vec![1]]);
+        assert_eq!(d["s"].emulator_pin, vec![0, 1]);
     }
 }

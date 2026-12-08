@@ -9,24 +9,14 @@ use serde::Serialize;
 use tokio::sync::Notify;
 
 use crate::api::Shared;
-use crate::libvirt::{Action, VmState};
-use crate::resources::{self, Desired, HostInput, OthersPolicy};
+use crate::performance::PerfRecord;
+use crate::resources::{self, Desired, HostInput};
 
 const TICK: Duration = Duration::from_secs(3);
-
-/// What performance mode did to another VM, to undo it later.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Displaced {
-    Paused,
-    Saved,
-}
 
 #[derive(Debug, Default)]
 struct State {
     applied: HashMap<String, Desired>,
-    performance: Option<String>,
-    displaced: Vec<(String, Displaced)>,
     /// None until tried; false when the host has no cgroup CPU controller.
     cgroups: Option<bool>,
     host_cpus: Vec<u32>,
@@ -41,7 +31,8 @@ pub struct EngineStatus {
     /// CPU priorities available (cgroups).
     pub cpu_weights: Option<bool>,
     pub performance_vm: Option<String>,
-    pub displaced: Vec<(String, Displaced)>,
+    /// Details of the running performance session, if any.
+    pub performance: Option<PerfRecord>,
     pub vms: BTreeMap<String, Desired>,
     pub last_error: Option<String>,
 }
@@ -68,15 +59,15 @@ impl Engine {
         self.wake.notify_one();
     }
 
-    pub fn status(&self) -> EngineStatus {
+    pub fn status(&self, perf: Option<PerfRecord>) -> EngineStatus {
         let st = self.state.lock().unwrap();
         let host = HostInput { cpus: st.host_cpus.clone(), ..Default::default() };
         EngineStatus {
             housekeeping: host.housekeeping(),
             host_cpus: st.host_cpus.clone(),
             cpu_weights: st.cgroups,
-            performance_vm: st.performance.clone(),
-            displaced: st.displaced.clone(),
+            performance_vm: perf.as_ref().map(|p| p.uuid.clone()),
+            performance: perf,
             vms: st.applied.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
             last_error: st.last_error.clone(),
         }
@@ -98,7 +89,11 @@ impl Engine {
 
     fn reconcile(&self, app: &Shared) {
         let lv = &app.libvirt;
-        let mut vms = match lv.resource_inputs() {
+        // Performance mode is started by `Performance::start`; here we only
+        // learn which VM holds it, or notice that it ended (and let it restore
+        // the machine) before looking at what is running.
+        let perf = app.performance.finish_if_stopped(lv);
+        let vms = match lv.resource_inputs() {
             Ok(v) => v,
             Err(e) => {
                 self.state.lock().unwrap().last_error = Some(e.to_string());
@@ -110,46 +105,6 @@ impl Engine {
         let mut st = self.state.lock().unwrap();
         st.host_cpus = host.cpus.clone();
         st.last_error = None;
-
-        // ---- performance mode transitions -------------------------------
-        let perf = resources::pick_performance(&vms, focused.as_deref(), st.performance.as_deref());
-        if perf != st.performance {
-            for (uuid, how) in std::mem::take(&mut st.displaced) {
-                let restore = match (how, lv.vm(&uuid).map(|v| v.summary)) {
-                    (Displaced::Paused, Ok(v)) if v.state == VmState::Paused => Some(Action::Resume),
-                    (Displaced::Saved, Ok(v)) if v.state == VmState::Shutoff && v.saved => Some(Action::Start),
-                    _ => None,
-                };
-                if let Some(a) = restore {
-                    match lv.action(&uuid, a) {
-                        Ok(()) => tracing::info!("modo rendimiento terminado: {uuid} restaurada ({a:?})"),
-                        Err(e) => tracing::warn!("no se pudo restaurar {uuid}: {e}"),
-                    }
-                }
-            }
-            if let Some(p) = &perf {
-                let others = vms.iter().find(|v| &v.uuid == p).map(|v| v.policy.others).unwrap_or_default();
-                let (action, mark) = match others {
-                    OthersPolicy::Lower => (None, Displaced::Paused),
-                    OthersPolicy::Pause => (Some(Action::Pause), Displaced::Paused),
-                    OthersPolicy::Save => (Some(Action::Save), Displaced::Saved),
-                };
-                if let Some(action) = action {
-                    for v in vms.iter().filter(|v| &v.uuid != p && !v.paused) {
-                        match lv.action(&v.uuid, action) {
-                            Ok(()) => st.displaced.push((v.uuid.clone(), mark)),
-                            Err(e) => tracing::warn!("modo rendimiento: no se pudo apartar {}: {e}", v.uuid),
-                        }
-                    }
-                    // Saved VMs are gone, paused ones changed state.
-                    vms = lv.resource_inputs().unwrap_or_default();
-                }
-                tracing::info!("modo rendimiento activo: {p} (otras VMs: {others:?})");
-            } else {
-                tracing::info!("modo rendimiento desactivado");
-            }
-            st.performance = perf.clone();
-        }
 
         // ---- apply the plan -----------------------------------------------
         let desired = resources::plan(&host, &vms, focused.as_deref(), perf.as_deref());

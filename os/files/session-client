@@ -10,6 +10,13 @@ modes_signature() {
     cat /sys/class/drm/card*-*/modes 2>/dev/null | md5sum
 }
 
+# Publica la disposición de las pantallas para makid (elegir en qué pantalla se
+# muestra una VM en modo rendimiento).
+publish_outputs() {
+    wlr-randr --json > "$XDG_RUNTIME_DIR/outputs.json.tmp" 2>/dev/null &&
+        mv -f "$XDG_RUNTIME_DIR/outputs.json.tmp" "$XDG_RUNTIME_DIR/outputs.json"
+}
+
 apply_preferred() {
     wlr-randr 2>/dev/null | awk '/^[^ \t]/ {print $1}' | while read -r output; do
         wlr-randr --output "$output" --preferred >/dev/null 2>&1 || true
@@ -17,6 +24,8 @@ apply_preferred() {
 }
 
 watch_outputs() {
+    sleep 1
+    publish_outputs
     last=$(modes_signature)
     while sleep 2; do
         now=$(modes_signature)
@@ -24,6 +33,8 @@ watch_outputs() {
             last=$now
             sleep 0.3
             apply_preferred
+            sleep 0.3
+            publish_outputs
         fi
     done
 }

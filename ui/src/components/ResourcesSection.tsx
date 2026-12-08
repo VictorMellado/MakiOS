@@ -1,31 +1,44 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   api,
   formatCpus,
   formatMib,
-  OTHERS_LABEL,
+  type Display,
   type EngineStatus,
-  type OthersPolicy,
+  type HostDevices,
+  type HostStatus,
   type ResourcePolicy,
   type VmDetail,
 } from "../api";
 
 interface Props {
   vm: VmDetail;
+  host: HostStatus | null;
   engine: EngineStatus | null;
   onChanged: () => void;
 }
 
+/** Memory the host keeps while a VM is in performance mode (mirrors makid). */
+const hostReserveMib = (totalMib: number) => Math.max(1536, Math.round(totalMib / 10));
+
 /** Resource profile (static / dynamic) and performance mode of a VM. */
-export function ResourcesSection({ vm, engine, onChanged }: Props) {
+export function ResourcesSection({ vm, host, engine, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [devices, setDevices] = useState<HostDevices | null>(null);
+  const [displays, setDisplays] = useState<Display[]>([]);
   const p = vm.resources;
   const running = vm.state === "running" || vm.state === "paused";
   const live = engine?.vms[vm.uuid];
-  const isPerf = engine?.performance_vm === vm.uuid;
+  const perf = engine?.performance?.uuid === vm.uuid ? engine.performance : null;
   const defaultMin = Math.max(256, Math.round(vm.memory_mib / 2 / 256) * 256);
   const [minMem, setMinMem] = useState(p.min_memory_mib ?? defaultMin);
+
+  useEffect(() => {
+    if (!p.performance) return;
+    api.hostDevices().then(setDevices).catch(() => setDevices(null));
+    api.displays().then(setDisplays).catch(() => setDisplays([]));
+  }, [p.performance]);
 
   const save = async (next: Partial<ResourcePolicy>) => {
     setBusy(true);
@@ -40,8 +53,14 @@ export function ResourcesSection({ vm, engine, onChanged }: Props) {
     }
   };
 
-  const liveCores = live ? formatCpus(live.vcpu_pins.flat()) : null;
-  const liveMem = live?.memory_kib ? formatMib(Math.round(live.memory_kib / 1024)) : null;
+  const gpus = devices?.pci.filter((d) => d.kind === "gpu") ?? [];
+  const chosen = new Set(p.perf_gpus);
+  const allGpusToVm = gpus.length > 0 && gpus.every((g) => chosen.has(g.address));
+  const hostCpus = engine?.host_cpus.length ?? host?.cpus ?? 0;
+  const totalMib = Math.round((host?.memory_total_kib ?? 0) / 1024);
+  const perfMemMib = Math.max(vm.memory_mib, totalMib - hostReserveMib(totalMib));
+  const toggleGpu = (addr: string, on: boolean) =>
+    save({ perf_gpus: on ? [...p.perf_gpus, addr] : p.perf_gpus.filter((g) => g !== addr) });
 
   return (
     <div className="resources-l3">
@@ -94,40 +113,126 @@ export function ResourcesSection({ vm, engine, onChanged }: Props) {
           </span>
           <span>
             <b>Modo rendimiento</b>
-            <small className="muted">Para usar esta VM como si fuera el sistema principal (juegos, trabajo pesado).</small>
+            <small className="muted">Lo más parecido a tener el sistema instalado directamente en el equipo.</small>
           </span>
           <span className="switch">
             <input type="checkbox" checked={p.performance} disabled={busy} onChange={(e) => save({ performance: e.target.checked })} />
             <span />
           </span>
         </label>
+
         {p.performance && (
           <>
             <p className="small perf-desc">
-              Mientras esté encendida tendrá núcleos exclusivos, la máxima prioridad de CPU y toda su memoria.
+              Al encenderla se queda con el equipo entero: <b>{hostCpus || "todos los"} núcleos</b>,{" "}
+              <b>{totalMib ? `hasta ≈${formatMib(perfMemMib)} de RAM` : "casi toda la RAM"}</b> (la que esté libre) y las tarjetas gráficas que elijas.{" "}
+              <b>Las demás máquinas virtuales se guardan en disco</b> y vuelven tal cual cuando la apagues.
             </p>
+
+            <div className="field">
+              <span>Tarjetas gráficas para la VM</span>
+              {!devices ? (
+                <small className="muted">Buscando tarjetas gráficas…</small>
+              ) : gpus.length === 0 ? (
+                <small className="muted">No se ha encontrado ninguna tarjeta gráfica.</small>
+              ) : (
+                <>
+                  {!devices.iommu && (
+                    <p className="note">
+                      El IOMMU está desactivado en este equipo: la VM no puede tener GPU propia (actívalo en la BIOS/UEFI: Intel
+                      VT-d o AMD-Vi). Sin GPU propia, la VM se ve a través de MakiOS.
+                    </p>
+                  )}
+                  <ul className="gpu-choices">
+                    {gpus.map((g) => (
+                      <li key={g.address}>
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={chosen.has(g.address)}
+                            disabled={busy || !devices.iommu || (!!g.assigned_to && g.assigned_to !== vm.name)}
+                            onChange={(e) => toggleGpu(g.address, e.target.checked)}
+                          />
+                          <span>
+                            {g.name ?? `${g.vendor_id}:${g.device_id}`} <small className="muted">· {g.address}</small>
+                          </span>
+                          {g.boot_vga && <span className="badge warn">pantalla de MakiOS</span>}
+                          {g.assigned_to && g.assigned_to !== vm.name && <span className="muted small">en «{g.assigned_to}»</span>}
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {allGpusToVm && (
+                <p className="note">
+                  MakiOS se quedará sin tarjeta gráfica: mientras la VM esté encendida ocupará <b>todas las pantallas</b>. Para
+                  volver a MakiOS, apaga la VM.
+                </p>
+              )}
+              {p.perf_gpus.length > 0 && (
+                <small className="muted">
+                  El teclado y el ratón pasarán a la VM. Pulsa <kbd>Ctrl</kbd> izquierdo + <kbd>Ctrl</kbd> derecho para alternarlos entre la VM y
+                  MakiOS.
+                </small>
+              )}
+            </div>
+
             <label className="field">
-              <span>Las demás máquinas virtuales…</span>
-              <select value={p.others} disabled={busy} onChange={(e) => save({ others: e.target.value as OthersPolicy })}>
-                {(Object.keys(OTHERS_LABEL) as OthersPolicy[]).map((o) => (
-                  <option key={o} value={o}>
-                    {OTHERS_LABEL[o]}
+              <span>Pantallas</span>
+              <select
+                value={allGpusToVm ? "" : (p.perf_screen ?? "")}
+                disabled={busy || allGpusToVm || displays.length < 2}
+                onChange={(e) => save({ perf_screen: e.target.value || null })}
+              >
+                <option value="">Todas las pantallas</option>
+                {displays.map((d) => (
+                  <option key={d.name} value={d.name}>
+                    Solo {d.name}
+                    {d.description ? ` (${d.description})` : ""} · {d.width}×{d.height}
                   </option>
                 ))}
               </select>
+              <small className="muted">
+                {allGpusToVm
+                  ? "Sin GPU para MakiOS, la VM usa todas las pantallas."
+                  : p.perf_gpus.length > 0
+                    ? "Se aplica cuando la VM se ve a través de MakiOS; las pantallas conectadas a su GPU las controla la VM."
+                    : displays.length < 2
+                      ? "Solo hay una pantalla conectada."
+                      : "La VM se mostrará a pantalla completa en las pantallas elegidas."}
+              </small>
             </label>
           </>
         )}
       </div>
 
-      {running && live && (
+      {perf && (
+        <div className="live-state perf-live">
+          <b>⚡ En modo rendimiento</b>
+          <span>
+            {perf.vcpus} vCPU · {formatMib(perf.memory_mib)} de RAM
+            {perf.gpus.length > 0 && ` · GPU ${perf.gpus.join(", ")}`}
+          </span>
+          {perf.displaced.length > 0 && (
+            <span className="muted small">
+              {perf.displaced.length} máquina(s) virtual(es) guardada(s) en disco; se restaurarán al apagarla.
+            </span>
+          )}
+        </div>
+      )}
+      {p.performance && running && !perf && (
+        <p className="note">Apaga la VM y vuelve a encenderla para que arranque en modo rendimiento.</p>
+      )}
+
+      {running && live && !perf && (
         <div className="live-state">
           <span className="muted small">Ahora mismo</span>
           <span>
-            {isPerf && <b className="perf-badge">⚡ en modo rendimiento</b>} Núcleos del equipo: <b>{liveCores}</b>
+            Núcleos del equipo: <b>{formatCpus(live.vcpu_pins.flat())}</b>
           </span>
           <span>
-            RAM asignada: <b>{liveMem ?? "—"}</b>
+            RAM asignada: <b>{live.memory_kib ? formatMib(Math.round(live.memory_kib / 1024)) : "—"}</b>
             {engine?.cpu_weights === false ? (
               <span className="muted"> · prioridades de CPU no disponibles en este equipo</span>
             ) : (

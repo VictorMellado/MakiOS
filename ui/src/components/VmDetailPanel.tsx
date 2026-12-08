@@ -193,6 +193,7 @@ export function VmDetailPanel({ uuid, host, session, engine, onChanged, onDelete
       <h3 className="section-title">Perfil y rendimiento</h3>
       <ResourcesSection
         vm={vm}
+        host={host}
         engine={engine}
         onChanged={() => {
           refresh();

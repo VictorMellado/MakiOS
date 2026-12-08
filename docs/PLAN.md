@@ -124,9 +124,14 @@ Solución completa: agente en el invitado (SPICE vdagent) → pendiente.
 - [x] Perfil estático: toda la RAM siempre; núcleos dedicados opcionales (1 vCPU = 1 núcleo)
 - [x] Perfil dinámico: balloon según el uso real (mín.–máx., margen 25 % + 384 MiB; se contiene si
       el anfitrión va justo de RAM); más CPU (peso 2048) para el sistema en uso
-- [x] Modo rendimiento: núcleos exclusivos (el anfitrión conserva el núcleo 0), peso 8192, toda la RAM;
-      las demás VMs bajan a peso 128 y a los núcleos restantes, o se pausan / guardan en disco;
-      se restauran al salir del modo
+- [x] Modo rendimiento = la VM se queda con el equipo: al arrancarla se guardan en disco todas las demás
+      (no se pueden encender mientras tanto), y arranca con **todos los núcleos** (topología 1 zócalo),
+      **casi toda la RAM** y las **GPUs elegidas** (+ funciones hermanas); con GPU propia, teclado y ratón
+      por evdev (Ctrl+Ctrl alterna). Al apagarla se restaura su configuración y las VMs guardadas
+      (`performance.rs`, persistente en `performance.json`)
+- [x] GPUs a elegir; si se dan todas, MakiOS queda sin GPU y la VM ocupa todas las pantallas
+- [x] Pantallas: la sesión publica los monitores (`wlr-randr --json` → `/api/displays`); la VM en
+      rendimiento puede ocupar una pantalla concreta o todas
 - [x] Motor de recursos en makid: concilia estado deseado y real cada 3 s y al instante tras cambios
 - [x] Dispositivos del equipo: PCI con grupos IOMMU y nombres (`pci.ids`), USB (`usb.ids`);
       asignación `hostdev managed='yes'` (libvirt pasa el dispositivo a vfio-pci al arrancar)
@@ -135,6 +140,9 @@ Solución completa: agente en el invitado (SPICE vdagent) → pendiente.
 - [x] Sistema: `intel_iommu=on iommu=pt` en la ISO y en el instalado, módulos VFIO, servicio `cgroups`
       (verificado en MakiOS: prioridad 1024 → 8192 al activar el modo rendimiento)
 - [x] Evaluación reproducible: `scripts/eval-resources.sh` → [`docs/EVALUACION.md`](EVALUACION.md)
+- [ ] Varias pantallas como monitores independientes dentro de la VM (hoy «todas» = un único monitor
+      que las abarca, al verse a través de MakiOS; requiere SPICE multi-head). Con GPU propia no aplica:
+      cada monitor conectado a esa GPU es un monitor real de la VM
 - [ ] Looking Glass (pantalla de una VM con GPU propia sin cable/monitor extra) — no empaquetado en Alpine
 - [ ] Hugepages y aislamiento del anfitrión (`isolcpus`) para el modo rendimiento
 - [ ] GPU passthrough en hardware real (aquí no hay IOMMU activo ni segunda GPU)

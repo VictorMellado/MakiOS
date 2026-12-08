@@ -37,14 +37,35 @@ export interface VmSummary {
 }
 
 export type Profile = "static" | "dynamic";
-export type OthersPolicy = "lower" | "pause" | "save";
 
 export interface ResourcePolicy {
   profile: Profile;
   dedicated_cpus: boolean;
   min_memory_mib: number | null;
   performance: boolean;
-  others: OthersPolicy;
+  /** Performance mode: host GPUs (PCI addresses) given to the VM. */
+  perf_gpus: string[];
+  /** Performance mode: host screen it is shown on; null = all. */
+  perf_screen: string | null;
+}
+
+export interface PerfRecord {
+  uuid: string;
+  name: string;
+  displaced: string[];
+  vcpus: number;
+  memory_mib: number;
+  gpus: string[];
+  host_without_gpu: boolean;
+}
+
+export interface Display {
+  name: string;
+  description: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface DesiredState {
@@ -59,7 +80,7 @@ export interface EngineStatus {
   housekeeping: number[];
   cpu_weights: boolean | null;
   performance_vm: string | null;
-  displaced: [string, "paused" | "saved"][];
+  performance: PerfRecord | null;
   vms: Record<string, DesiredState>;
   last_error: string | null;
 }
@@ -256,6 +277,7 @@ export const api = {
   resources: () => request<EngineStatus>("GET", "/api/resources"),
   setPolicy: (uuid: string, policy: ResourcePolicy) => request<ResourcePolicy>("PUT", `/api/vms/${uuid}/resources`, policy),
   hostDevices: () => request<HostDevices>("GET", "/api/host/devices"),
+  displays: () => request<Display[]>("GET", "/api/displays"),
   attachDevice: (uuid: string, dev: HostDev, force = false) =>
     request<{ vm: VmDetail; warnings: string[] }>("POST", `/api/vms/${uuid}/devices`, { ...dev, force }),
   detachDevice: (uuid: string, dev: HostDev) => request<VmDetail>("POST", `/api/vms/${uuid}/devices/remove`, dev),
@@ -305,12 +327,6 @@ export const LEAVE_LABEL: Record<LeavePolicy, string> = {
 };
 
 export const MODE_LABEL: Record<DisplayMode, string> = { window: "Ventana", fullscreen: "Pantalla completa" };
-
-export const OTHERS_LABEL: Record<OthersPolicy, string> = {
-  lower: "Siguen funcionando con menos prioridad",
-  pause: "Se pausan",
-  save: "Se guardan en disco (libera su RAM)",
-};
 
 /** `[1,2,3,5]` → `1-3, 5` */
 export function formatCpus(cpus: number[]): string {

@@ -8,11 +8,13 @@ mod battery;
 mod config;
 mod console;
 mod devices;
+mod displays;
 mod engine;
 mod error;
 mod host;
 mod libvirt;
 mod network;
+mod performance;
 mod resources;
 mod security;
 mod sessions;
@@ -39,6 +41,7 @@ async fn main() -> anyhow::Result<()> {
     let ui_dir = cfg.ui_dir.clone();
     let allowed = Arc::new(cfg.allowed_hosts.clone());
     let sessions = sessions::SessionManager::load(&cfg.state_dir);
+    let performance = performance::Performance::load(&cfg.state_dir);
     let system = system::System::new(cfg.power);
     let state = Arc::new(api::AppState {
         libvirt: libvirt::Libvirt::new(cfg),
@@ -47,6 +50,7 @@ async fn main() -> anyhow::Result<()> {
         network: network::Network::new(),
         battery: battery::Battery::new(),
         engine: engine::Engine::default(),
+        performance,
         devices: devices::Devices::new(),
         cpu: Default::default(),
     });
