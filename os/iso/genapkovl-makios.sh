@@ -48,6 +48,22 @@ mesa-gbm
 font-dejavu
 dhcpcd
 dhcpcd-openrc
+iwd
+iwd-openrc
+wlr-randr
+linux-firmware-intel
+linux-firmware-rtw88
+linux-firmware-rtw89
+linux-firmware-rtlwifi
+linux-firmware-mediatek
+linux-firmware-ath10k
+linux-firmware-ath11k
+linux-firmware-ath12k
+linux-firmware-ath9k_htc
+linux-firmware-qca
+linux-firmware-brcm
+linux-firmware-cypress
+wireless-regdb
 linux-firmware-amdgpu
 linux-firmware-i915
 linux-firmware-nvidia
@@ -92,6 +108,7 @@ rc_add syslog boot
 rc_add networking boot
 
 rc_add dhcpcd default
+rc_add iwd default
 rc_add dbus default
 rc_add seatd default
 rc_add virtlogd default

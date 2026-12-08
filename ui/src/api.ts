@@ -87,6 +87,45 @@ export interface SystemDisk {
   in_use: boolean;
 }
 
+export interface BatteryStatus {
+  present: boolean;
+  percent: number | null;
+  status: "charging" | "discharging" | "full" | "not-charging" | "unknown";
+  charging: boolean;
+  ac_online: boolean | null;
+  minutes_left: number | null;
+}
+
+export interface NetInterface {
+  name: string;
+  kind: "ethernet" | "wifi";
+  connected: boolean;
+  ipv4: string[];
+}
+
+export interface WifiStatus {
+  available: boolean;
+  device: string | null;
+  powered: boolean;
+  state: string | null;
+  ssid: string | null;
+  signal: number | null;
+  scanning: boolean;
+}
+
+export interface NetworkStatus {
+  interfaces: NetInterface[];
+  wifi: WifiStatus;
+}
+
+export interface WifiNetwork {
+  ssid: string;
+  security: "open" | "psk" | "8021x" | "wep" | string;
+  signal: number;
+  known: boolean;
+  connected: boolean;
+}
+
 export type InstallStatus = "idle" | "running" | "done" | "failed";
 
 export interface InstallState {
@@ -158,6 +197,15 @@ export const api = {
   installState: () => request<InstallState>("GET", "/api/system/install"),
   install: (req: { disk: string; confirm: string; hostname: string; root_password: string }) =>
     request<InstallState>("POST", "/api/system/install", req),
+  battery: () => request<BatteryStatus>("GET", "/api/system/battery"),
+  network: () => request<NetworkStatus>("GET", "/api/network"),
+  wifiNetworks: () => request<WifiNetwork[]>("GET", "/api/network/wifi/networks"),
+  wifiScan: () => request<void>("POST", "/api/network/wifi/scan"),
+  wifiConnect: (ssid: string, passphrase?: string) =>
+    request<void>("POST", "/api/network/wifi/connect", { ssid, passphrase }),
+  wifiDisconnect: () => request<void>("POST", "/api/network/wifi/disconnect"),
+  wifiForget: (ssid: string) => request<void>("POST", "/api/network/wifi/forget", { ssid }),
+  wifiPower: (on: boolean) => request<void>("POST", "/api/network/wifi/power", { on }),
   power: (action: "reboot" | "poweroff") => request<void>("POST", "/api/system/power", { action }),
   sessions: () => request<SessionsView>("GET", "/api/sessions"),
   activate: (uuid: string) => request<SessionsView>("POST", `/api/sessions/${uuid}/activate`),

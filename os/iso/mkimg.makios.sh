@@ -19,6 +19,8 @@ profile_makios() {
 		mesa-dri-gallium mesa-egl mesa-gbm
 		font-dejavu
 		dhcpcd dhcpcd-openrc
+		iwd iwd-openrc wlr-randr
+		linux-firmware-intel linux-firmware-rtw88 linux-firmware-rtw89 linux-firmware-rtlwifi linux-firmware-mediatek linux-firmware-ath10k linux-firmware-ath11k linux-firmware-ath12k linux-firmware-ath9k_htc linux-firmware-qca linux-firmware-brcm linux-firmware-cypress wireless-regdb
 		linux-lts linux-firmware-none mkinitfs
 		sfdisk e2fsprogs dosfstools mtools grub grub-bios grub-efi efibootmgr syslinux
 		"

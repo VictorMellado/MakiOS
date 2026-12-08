@@ -8,9 +8,11 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
+use crate::battery::{Battery, BatteryStatus};
 use crate::error::ApiResult;
 use crate::host::{self, CpuSampler};
 use crate::libvirt::{Action, CreateVm, HostInfo, Libvirt, Media, UpdateResources, VmDetail, VmSummary};
+use crate::network::{ConnectRequest, Network, NetworkStatus, WifiNetwork};
 use crate::sessions::{SessionManager, SessionsView, UpdatePrefs};
 use crate::system::{Disk, InstallRequest, InstallState, PowerAction, System, SystemInfo};
 
@@ -19,6 +21,8 @@ pub struct AppState {
     pub libvirt: Libvirt,
     pub sessions: SessionManager,
     pub system: System,
+    pub network: Network,
+    pub battery: Battery,
     pub cpu: CpuSampler,
 }
 
@@ -161,6 +165,53 @@ async fn power(State(s): State<Shared>, Json(req): Json<PowerRequest>) -> ApiRes
     Ok(StatusCode::ACCEPTED)
 }
 
+async fn battery(State(s): State<Shared>) -> ApiResult<Json<BatteryStatus>> {
+    blocking(&s, |s| Ok(Json(s.battery.status()))).await
+}
+
+async fn network_status(State(s): State<Shared>) -> Json<NetworkStatus> {
+    Json(s.network.status().await)
+}
+
+async fn wifi_networks(State(s): State<Shared>) -> ApiResult<Json<Vec<WifiNetwork>>> {
+    s.network.networks().await.map(Json)
+}
+
+async fn wifi_scan(State(s): State<Shared>) -> ApiResult<StatusCode> {
+    s.network.scan().await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn wifi_connect(State(s): State<Shared>, Json(req): Json<ConnectRequest>) -> ApiResult<StatusCode> {
+    s.network.connect(req).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn wifi_disconnect(State(s): State<Shared>) -> ApiResult<StatusCode> {
+    s.network.disconnect().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct ForgetRequest {
+    ssid: String,
+}
+
+async fn wifi_forget(State(s): State<Shared>, Json(req): Json<ForgetRequest>) -> ApiResult<StatusCode> {
+    s.network.forget(&req.ssid).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct WifiPowerRequest {
+    on: bool,
+}
+
+async fn wifi_power(State(s): State<Shared>, Json(req): Json<WifiPowerRequest>) -> ApiResult<StatusCode> {
+    s.network.set_powered(req.on).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn version() -> Json<serde_json::Value> {
     Json(serde_json::json!({ "name": "makid", "version": env!("CARGO_PKG_VERSION") }))
 }
@@ -179,6 +230,14 @@ pub fn router() -> Router<Shared> {
         .route("/api/system/disks", get(system_disks))
         .route("/api/system/install", get(install_state).post(install_start))
         .route("/api/system/power", post(power))
+        .route("/api/system/battery", get(battery))
+        .route("/api/network", get(network_status))
+        .route("/api/network/wifi/networks", get(wifi_networks))
+        .route("/api/network/wifi/scan", post(wifi_scan))
+        .route("/api/network/wifi/connect", post(wifi_connect))
+        .route("/api/network/wifi/disconnect", post(wifi_disconnect))
+        .route("/api/network/wifi/forget", post(wifi_forget))
+        .route("/api/network/wifi/power", post(wifi_power))
         .route("/api/sessions", get(sessions))
         .route("/api/sessions/home", post(session_home))
         .route("/api/sessions/{uuid}", axum::routing::patch(session_update))

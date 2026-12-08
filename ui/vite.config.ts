@@ -10,7 +10,19 @@ export default defineConfig({
   build: { target: "es2022" },
   server: {
     proxy: {
-      "/api": { target: makid, ws: true, changeOrigin: true },
+      "/api": {
+        target: makid,
+        ws: true,
+        changeOrigin: true,
+        // makid only accepts its own origin: present proxied requests as same-origin.
+        configure: (proxy) => {
+          const fix = (req: { setHeader(n: string, v: string): void; getHeader(n: string): unknown }) => {
+            if (req.getHeader("origin")) req.setHeader("origin", makid);
+          };
+          proxy.on("proxyReq", fix);
+          proxy.on("proxyReqWs", fix);
+        },
+      },
     },
   },
 });

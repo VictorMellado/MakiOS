@@ -29,6 +29,7 @@ Abre <http://localhost:7878>. Las ISOs también se pueden copiar dentro:
 - Logs: `docker logs -f makios`
 - Parar: `docker rm -f makios` (las VMs y discos se conservan en los volúmenes `makios-libvirt` y `makios-libvirt-etc`)
 - Tras cambiar código: `MAKIOS_REBUILD=1 scripts/run-container.sh`
+- Argumentos extra de Docker: `MAKIOS_DOCKER_ARGS="-v /ruta/psu:/psu -e MAKID_POWER_SUPPLY_DIR=/psu"` (p. ej. para simular una batería)
 
 El contenedor se ejecuta como `--privileged` porque libvirtd necesita gestionar
 cgroups, redes y dispositivos. Úsalo solo en tu equipo de desarrollo.
@@ -63,6 +64,10 @@ pulsa **«Instalar en disco»** en la barra superior: eliges disco, nombre del e
 contraseña de root, confirmas escribiendo el disco (se borra entero) y, al terminar,
 retiras el USB/ISO y reinicias desde el menú del sistema (⏻).
 
+Red: el icono de la barra muestra el cable o el Wi-Fi; desde él se elige red, se
+escribe la contraseña y se olvidan redes. En portátiles aparece la batería (porcentaje
+dentro del icono y rayo al cargar).
+
 Configuración del escritorio en `/etc/conf.d/makios-desktop`: distribución de teclado
 (`MAKI_KEYMAP`, por defecto `es`) y zoom de la interfaz (`MAKI_SCALE`).
 
@@ -92,6 +97,9 @@ cd ui && npm install && npm run dev  # interfaz con recarga en caliente en http:
 | GET | `/api/system` | Versión, nombre, live/instalado, UEFI, energía disponible |
 | GET | `/api/system/disks` | Discos donde se puede instalar |
 | GET / POST | `/api/system/install` | Estado y registro de la instalación · iniciarla `{disk, confirm, hostname, root_password}` (solo en live) |
+| GET | `/api/system/battery` | Batería: porcentaje, cargando, enchufado, minutos restantes |
+| GET | `/api/network` | Interfaces físicas (cable/Wi-Fi, IP) y estado del Wi-Fi |
+| GET / POST | `/api/network/wifi/networks` · `scan` · `connect` · `disconnect` · `forget` · `power` | Gestión del Wi-Fi (iwd) |
 | POST | `/api/system/power` | `{action: reboot\|poweroff}` (solo en MakiOS real: `MAKID_POWER=1`) |
 | GET | `/api/sessions` | Sesiones: sistema activo, modo de visualización, política al salir, abiertas |
 | POST | `/api/sessions/{uuid}/activate` · `/api/sessions/home` · `/api/sessions/{uuid}/close` | Cambiar de sistema · volver al escritorio · cerrar pantalla |

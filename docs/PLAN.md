@@ -99,6 +99,26 @@ Limitaciones conocidas:
   VNC; con un teclado real no ocurre.
 - En el live, `root` no tiene contraseña (en el instalado sí: se pide al instalar).
 
+### Nivel 2.5 — Portátiles, red y pantalla (0.4.0)
+- [x] Wi-Fi con `iwd`: lista de redes con señal y candado, conectar con contraseña (makid actúa como agente
+      de iwd: sin ficheros intermedios), errores claros, olvidar red, encender/apagar; firmware Intel, Realtek,
+      MediaTek, Qualcomm/Atheros y Broadcom en la ISO
+- [x] Indicador de red: cable (IP) / Wi-Fi (barras de señal)
+- [x] Batería: porcentaje dentro del icono, rayo al cargar, rojo por debajo del 15 %, tiempo restante en el tooltip
+- [x] Resolución de la VM: noVNC pide al invitado el tamaño de la ventana (ventana y pantalla completa)
+- [x] Vídeo `virtio` también para Windows (necesario para cambiar de resolución con el driver virtio-win)
+- [x] La sesión gráfica aplica la resolución preferida al cambiar de monitor (`wlr-randr`)
+
+**Verificado:** Wi-Fi real dentro de una VM MakiOS con radios simuladas (`mac80211_hwsim`) y un punto de acceso
+iwd: escaneo, contraseña incorrecta → error y no se guarda, contraseña correcta → conectada, olvidar.
+Batería con sysfs simulado (cargando 73 %, descargando 12 %). Escalado de pantalla corregido: la animación de
+entrada usaba `transform`, que falseaba las medidas de noVNC.
+
+**Limitación de la resolución:** la VM arranca ya a la resolución de la ventana si su pantalla está abierta
+durante el arranque. Al redimensionar en caliente depende del invitado: con `virtio-gpu`, el kernel Linux va
+un cambio por detrás (avisa del cambio antes de recibir el EDID nuevo); Windows necesita el driver virtio-win.
+Solución completa: agente en el invitado (SPICE vdagent) → pendiente.
+
 ### Nivel 3 — Gestión de recursos
 - [ ] Perfil estático: vCPU pinning, memoria fija, hugepages opcionales
 - [ ] Perfil dinámico: `cpu_shares`/cgroups, balloon de memoria, ajuste en caliente

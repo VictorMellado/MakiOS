@@ -85,7 +85,10 @@ pub fn render_domain(spec: &DomainSpec) -> String {
     // Windows has no virtio drivers out of the box: use SATA disk and e1000e NIC.
     let (disk_bus, disk_dev) = if windows { ("sata", "sda") } else { ("virtio", "vda") };
     let nic_model = if windows { "e1000e" } else { "virtio" };
-    let video = if spec.os == OsFamily::Linux { "virtio" } else { "vga" };
+    // virtio-vga for every OS: VGA-compatible (installers work as-is) and, with
+    // the guest driver (Linux built-in, Windows virtio-win), lets the guest
+    // follow the size of its MakiOS window. "other" keeps plain VGA for safety.
+    let video = if spec.os == OsFamily::Other { "vga" } else { "virtio" };
     let cpu =
         if spec.domain_type == "kvm" { "<cpu mode='host-passthrough' check='none' migratable='on'/>" } else { "" };
     let clock = if windows {

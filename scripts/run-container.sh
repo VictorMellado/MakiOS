@@ -24,6 +24,9 @@ set -- --name makios -d --privileged --cgroupns=host \
     -e MAKID_ISO_DIRS=/var/lib/libvirt/isos,/isos
 [ -e /dev/kvm ] && set -- "$@" --device /dev/kvm
 [ -n "${MAKIOS_ISO_DIR:-}" ] && set -- "$@" -v "$MAKIOS_ISO_DIR:/isos:ro"
+# Argumentos extra para docker run (p. ej. montar un sysfs de batería simulado).
+# shellcheck disable=SC2086
+[ -n "${MAKIOS_DOCKER_ARGS:-}" ] && set -- "$@" $MAKIOS_DOCKER_ARGS
 
 docker rm -f makios >/dev/null 2>&1 || true
 docker run "$@" "$IMAGE"

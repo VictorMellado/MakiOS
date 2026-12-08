@@ -1,0 +1,35 @@
+#!/bin/sh
+# Cliente de la sesión gráfica (se ejecuta dentro de cage).
+#
+# Mantiene cada pantalla en su resolución preferida: cuando se conecta un
+# monitor o, dentro de una VM, el anfitrión pide otro tamaño de ventana, el
+# kernel publica una nueva lista de modos y aquí se aplica el preferido.
+# Después lanza maki-shell, el escritorio de MakiOS.
+
+modes_signature() {
+    cat /sys/class/drm/card*-*/modes 2>/dev/null | md5sum
+}
+
+apply_preferred() {
+    wlr-randr 2>/dev/null | awk '/^[^ \t]/ {print $1}' | while read -r output; do
+        wlr-randr --output "$output" --preferred >/dev/null 2>&1 || true
+    done
+}
+
+watch_outputs() {
+    last=$(modes_signature)
+    while sleep 2; do
+        now=$(modes_signature)
+        if [ "$now" != "$last" ]; then
+            last=$now
+            sleep 0.3
+            apply_preferred
+        fi
+    done
+}
+
+watch_outputs &
+watcher=$!
+trap 'kill $watcher 2>/dev/null' EXIT INT TERM
+
+/usr/bin/maki-shell "$@"

@@ -1,6 +1,6 @@
 # Maintainer: MakiOS Project <dev@makios.invalid>
 pkgname=makios
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=0
 pkgdesc="MakiOS: escritorio centrado en la virtualización (makid, interfaz y shell)"
 url="https://makios.dev"
@@ -13,6 +13,7 @@ depends="
 	dnsmasq
 	font-dejavu
 	iptables
+	iwd
 	libvirt-client
 	libvirt-daemon
 	libvirt-qemu
@@ -26,6 +27,7 @@ depends="
 	seatd
 	swtpm
 	webkit2gtk-4.1
+	wlr-randr
 	"
 makedepends="cargo libvirt-dev nodejs npm webkit2gtk-4.1-dev"
 install="$pkgname.pre-install $pkgname.post-install $pkgname.post-upgrade"
@@ -52,6 +54,7 @@ package() {
 	local f="$builddir/os/files"
 	install -Dm755 "$f/desktop-session" "$pkgdir/usr/libexec/makios/desktop-session"
 	install -Dm755 "$f/install" "$pkgdir/usr/libexec/makios/install"
+	install -Dm755 "$f/session-client" "$pkgdir/usr/libexec/makios/session-client"
 	install -Dm755 "$f/makid.initd" "$pkgdir/etc/init.d/makid"
 	install -Dm644 "$f/makid.confd" "$pkgdir/etc/conf.d/makid"
 	install -Dm755 "$f/makios-desktop.initd" "$pkgdir/etc/init.d/makios-desktop"

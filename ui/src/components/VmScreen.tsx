@@ -73,6 +73,23 @@ export const VmScreen = forwardRef<VmScreenHandle, Props>(function VmScreen(
     if (rfbRef.current) rfbRef.current.resizeSession = resizeGuest;
   }, [resizeGuest]);
 
+  // noVNC only listens to window resizes; also react to our own layout changes
+  // (window dragged bigger, fullscreen layer shown...). Debounced.
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(t);
+      t = setTimeout(() => window.dispatchEvent(new Event("resize")), 150);
+    });
+    ro.observe(el);
+    return () => {
+      clearTimeout(t);
+      ro.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     if (focused && status === "connected") rfbRef.current?.focus();
   }, [focused, status]);

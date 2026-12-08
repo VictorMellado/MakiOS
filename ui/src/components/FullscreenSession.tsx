@@ -54,9 +54,7 @@ export function FullscreenSession({ session, visible, dock, revealBar, onActivat
 
   return (
     <div className={`fs-layer ${visible ? "visible" : ""}`} aria-hidden={!visible}>
-      {/* The guest keeps its own resolution and is scaled to fit: asking it to
-          resize (noVNC resizeSession) left the image cropped on HiDPI screens. */}
-      <VmScreen ref={screen} uuid={session.uuid} state={session.state} focused={visible && !bar} resizeGuest={false} />
+      <VmScreen ref={screen} uuid={session.uuid} state={session.state} focused={visible && !bar} resizeGuest />
       <div className="edge-hotzone" onPointerEnter={show} />
       <div className={`edge-bar ${bar ? "shown" : ""}`} onPointerEnter={show} onPointerLeave={() => hideSoon()}>
         <button className="edge-home" onClick={onHome} title="Escritorio de MakiOS (Ctrl+Alt+0)">

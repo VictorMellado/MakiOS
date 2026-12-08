@@ -19,4 +19,4 @@ if [ ! -e /dev/dri/renderD128 ]; then
 fi
 
 # -d: sin decoraciones de ventana · -s: permite cambiar de terminal (Ctrl+Alt+Fn)
-exec cage -d -s -- /usr/bin/maki-shell
+exec cage -d -s -- /usr/libexec/makios/session-client

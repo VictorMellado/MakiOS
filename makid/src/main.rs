@@ -4,11 +4,13 @@
 //! Manager and the resource-profile engine.
 
 mod api;
+mod battery;
 mod config;
 mod console;
 mod error;
 mod host;
 mod libvirt;
+mod network;
 mod security;
 mod sessions;
 mod system;
@@ -35,8 +37,14 @@ async fn main() -> anyhow::Result<()> {
     let allowed = Arc::new(cfg.allowed_hosts.clone());
     let sessions = sessions::SessionManager::load(&cfg.state_dir);
     let system = system::System::new(cfg.power);
-    let state =
-        Arc::new(api::AppState { libvirt: libvirt::Libvirt::new(cfg), sessions, system, cpu: Default::default() });
+    let state = Arc::new(api::AppState {
+        libvirt: libvirt::Libvirt::new(cfg),
+        sessions,
+        system,
+        network: network::Network::new(),
+        battery: battery::Battery::new(),
+        cpu: Default::default(),
+    });
 
     // Warm up: report libvirt problems at start instead of on the first request.
     {

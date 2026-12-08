@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, formatMib, type HostStatus, type Session, type SystemInfo } from "../api";
 import { useClock } from "../hooks";
+import { BatteryIndicator } from "./BatteryIndicator";
+import { NetworkMenu } from "./NetworkMenu";
 import { OsIcon } from "./OsIcon";
 import { Meter } from "./VmDetailPanel";
 
@@ -78,6 +80,10 @@ export function TopPanel({ host: h, view, onView, dock, active, onActivate, onHo
           )}
         </div>
       )}
+      <div className="tray">
+        <NetworkMenu />
+        <BatteryIndicator />
+      </div>
       <time className="clock">{now.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
       <PowerMenu system={system} />
     </header>

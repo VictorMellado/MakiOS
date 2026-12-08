@@ -100,7 +100,7 @@ export function SessionWindow({ session, active, z, geometry, onGeometry, onFocu
         </div>
       </div>
       <div className="window-body">
-        <VmScreen ref={screen} uuid={session.uuid} state={session.state} focused={active} resizeGuest={false} onStatus={setStatus} />
+        <VmScreen ref={screen} uuid={session.uuid} state={session.state} focused={active} resizeGuest onStatus={setStatus} />
         {!active && <div className="window-shield" />}
       </div>
       <div className="window-resize" onPointerDown={begin("resize")} onPointerMove={move} onPointerUp={end} />
