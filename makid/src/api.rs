@@ -1,0 +1,187 @@
+//! HTTP API routes.
+
+use std::sync::Arc;
+
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::{Deserialize, Serialize};
+
+use crate::error::ApiResult;
+use crate::host::{self, CpuSampler};
+use crate::libvirt::{Action, CreateVm, HostInfo, Libvirt, Media, UpdateResources, VmDetail, VmSummary};
+use crate::sessions::{SessionManager, SessionsView, UpdatePrefs};
+use crate::system::{Disk, InstallRequest, InstallState, PowerAction, System, SystemInfo};
+
+/// Shared application state.
+pub struct AppState {
+    pub libvirt: Libvirt,
+    pub sessions: SessionManager,
+    pub system: System,
+    pub cpu: CpuSampler,
+}
+
+pub type Shared = Arc<AppState>;
+
+/// Runs a blocking libvirt call off the async runtime.
+async fn blocking<T, F>(state: &Shared, f: F) -> ApiResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce(&AppState) -> ApiResult<T> + Send + 'static,
+{
+    let s = state.clone();
+    tokio::task::spawn_blocking(move || f(&s)).await?
+}
+
+#[derive(Serialize)]
+struct HostStatus {
+    #[serde(flatten)]
+    info: HostInfo,
+    cpu_usage: f64,
+    memory_total_kib: u64,
+    memory_available_kib: u64,
+}
+
+async fn host_status(State(s): State<Shared>) -> ApiResult<Json<HostStatus>> {
+    blocking(&s, |s| {
+        let info = s.libvirt.host_info()?;
+        let (total, avail) = host::read_memory().unwrap_or((info.memory_kib, 0));
+        Ok(Json(HostStatus { cpu_usage: s.cpu.sample(), memory_total_kib: total, memory_available_kib: avail, info }))
+    })
+    .await
+}
+
+async fn list_vms(State(s): State<Shared>) -> ApiResult<Json<Vec<VmSummary>>> {
+    blocking(&s, |s| s.libvirt.list_vms().map(Json)).await
+}
+
+async fn get_vm(State(s): State<Shared>, Path(uuid): Path<String>) -> ApiResult<Json<VmDetail>> {
+    blocking(&s, move |s| s.libvirt.vm(&uuid).map(Json)).await
+}
+
+async fn create_vm(State(s): State<Shared>, Json(req): Json<CreateVm>) -> ApiResult<(StatusCode, Json<VmDetail>)> {
+    blocking(&s, move |s| s.libvirt.create_vm(req).map(|v| (StatusCode::CREATED, Json(v)))).await
+}
+
+async fn update_vm(
+    State(s): State<Shared>,
+    Path(uuid): Path<String>,
+    Json(req): Json<UpdateResources>,
+) -> ApiResult<Json<VmDetail>> {
+    blocking(&s, move |s| s.libvirt.update_resources(&uuid, req).map(Json)).await
+}
+
+#[derive(Deserialize)]
+struct DeleteQuery {
+    #[serde(default)]
+    remove_disks: bool,
+}
+
+async fn delete_vm(
+    State(s): State<Shared>,
+    Path(uuid): Path<String>,
+    Query(q): Query<DeleteQuery>,
+) -> ApiResult<StatusCode> {
+    blocking(&s, move |s| s.libvirt.delete_vm(&uuid, q.remove_disks)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn vm_action(State(s): State<Shared>, Path((uuid, action)): Path<(String, String)>) -> ApiResult<StatusCode> {
+    let action: Action = serde_json::from_value(serde_json::Value::String(action))
+        .map_err(|_| crate::error::ApiError::NotFound("acción desconocida".into()))?;
+    blocking(&s, move |s| s.libvirt.action(&uuid, action)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_media(State(s): State<Shared>) -> ApiResult<Json<Vec<Media>>> {
+    blocking(&s, |s| s.libvirt.list_media().map(Json)).await
+}
+
+async fn sessions(State(s): State<Shared>) -> ApiResult<Json<SessionsView>> {
+    blocking(&s, |s| s.sessions.view(&s.libvirt).map(Json)).await
+}
+
+async fn session_home(State(s): State<Shared>) -> ApiResult<Json<SessionsView>> {
+    blocking(&s, |s| s.sessions.home(&s.libvirt).map(Json)).await
+}
+
+async fn session_activate(State(s): State<Shared>, Path(uuid): Path<String>) -> ApiResult<Json<SessionsView>> {
+    blocking(&s, move |s| s.sessions.activate(&s.libvirt, &uuid).map(Json)).await
+}
+
+async fn session_close(State(s): State<Shared>, Path(uuid): Path<String>) -> ApiResult<Json<SessionsView>> {
+    blocking(&s, move |s| s.sessions.close(&s.libvirt, &uuid).map(Json)).await
+}
+
+async fn session_update(
+    State(s): State<Shared>,
+    Path(uuid): Path<String>,
+    Json(req): Json<UpdatePrefs>,
+) -> ApiResult<Json<SessionsView>> {
+    blocking(&s, move |s| s.sessions.update(&s.libvirt, &uuid, req).map(Json)).await
+}
+
+#[derive(Deserialize)]
+struct MediaRequest {
+    iso_path: Option<String>,
+}
+
+async fn set_media(
+    State(s): State<Shared>,
+    Path(uuid): Path<String>,
+    Json(req): Json<MediaRequest>,
+) -> ApiResult<Json<VmDetail>> {
+    blocking(&s, move |s| s.libvirt.set_media(&uuid, req.iso_path).map(Json)).await
+}
+
+async fn system_info(State(s): State<Shared>) -> Json<SystemInfo> {
+    Json(s.system.info())
+}
+
+async fn system_disks(State(s): State<Shared>) -> ApiResult<Json<Vec<Disk>>> {
+    blocking(&s, |s| Ok(Json(s.system.disks()))).await
+}
+
+async fn install_state(State(s): State<Shared>) -> Json<InstallState> {
+    Json(s.system.install_state())
+}
+
+async fn install_start(State(s): State<Shared>, Json(req): Json<InstallRequest>) -> ApiResult<Json<InstallState>> {
+    s.system.start_install(req).map(Json)
+}
+
+#[derive(Deserialize)]
+struct PowerRequest {
+    action: PowerAction,
+}
+
+async fn power(State(s): State<Shared>, Json(req): Json<PowerRequest>) -> ApiResult<StatusCode> {
+    s.system.power(req.action)?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn version() -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "name": "makid", "version": env!("CARGO_PKG_VERSION") }))
+}
+
+pub fn router() -> Router<Shared> {
+    Router::new()
+        .route("/api/version", get(version))
+        .route("/api/host", get(host_status))
+        .route("/api/media", get(list_media))
+        .route("/api/vms", get(list_vms).post(create_vm))
+        .route("/api/vms/{uuid}", get(get_vm).patch(update_vm).delete(delete_vm))
+        .route("/api/vms/{uuid}/actions/{action}", post(vm_action))
+        .route("/api/vms/{uuid}/console", get(crate::console::vnc_ws))
+        .route("/api/vms/{uuid}/media", post(set_media))
+        .route("/api/system", get(system_info))
+        .route("/api/system/disks", get(system_disks))
+        .route("/api/system/install", get(install_state).post(install_start))
+        .route("/api/system/power", post(power))
+        .route("/api/sessions", get(sessions))
+        .route("/api/sessions/home", post(session_home))
+        .route("/api/sessions/{uuid}", axum::routing::patch(session_update))
+        .route("/api/sessions/{uuid}/activate", post(session_activate))
+        .route("/api/sessions/{uuid}/close", post(session_close))
+}

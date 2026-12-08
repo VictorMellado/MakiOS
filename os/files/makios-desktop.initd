@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+# Escritorio de MakiOS (Desktop Manager): cage + maki-shell en la pantalla principal.
+
+name="makios-desktop"
+description="Escritorio de MakiOS"
+command="/usr/libexec/makios/desktop-session"
+command_user="maki:maki"
+supervisor="supervise-daemon"
+respawn_delay=2
+respawn_max=0
+output_log="/var/log/makios-desktop.log"
+error_log="/var/log/makios-desktop.log"
+
+depend() {
+    need makid seatd
+    use dbus udev
+    after udev-settle
+}
+
+start_pre() {
+    export MAKI_KEYMAP="${MAKI_KEYMAP:-es}" MAKI_KEYMAP_VARIANT="${MAKI_KEYMAP_VARIANT:-}" MAKI_SCALE="${MAKI_SCALE:-}"
+    checkpath -d -m 0700 -o maki:maki /run/makios-desktop
+    checkpath -f -m 0644 -o maki:maki /var/log/makios-desktop.log
+}

@@ -1,0 +1,55 @@
+#!/bin/sh
+# Instalador de MakiOS: copia el sistema live al disco indicado.
+#
+#   install DISCO [NOMBRE_EQUIPO]      (contraseña de root por la entrada estándar)
+#
+# Lo lanza makid desde el escritorio. ¡BORRA el disco por completo!
+# Se basa en setup-disk de Alpine (modo "sys"), que copia la configuración del
+# live (servicios, usuario maki, red...) e instala los paquetes desde la ISO.
+set -eu
+
+DISK=${1:?uso: install DISCO [NOMBRE_EQUIPO]}
+HOST=${2:-makios}
+TARGET=/mnt/makios-target
+
+step() { printf '\n==> %s\n' "$*"; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+IFS= read -r ROOTPW || true
+[ -n "$ROOTPW" ] || die "falta la contraseña de root"
+[ -b "$DISK" ] || die "$DISK no es un dispositivo de bloques"
+grep -q "^$DISK" /proc/mounts && die "$DISK tiene particiones montadas"
+
+step "Preparando la instalación en $DISK ($HOST)"
+echo "$HOST" > /etc/hostname
+hostname "$HOST"
+# Herramientas de particionado y arranque (vienen en la ISO).
+apk add --quiet sfdisk e2fsprogs dosfstools
+
+step "Particionando, copiando el sistema e instalando el cargador de arranque"
+# -m sys: instalación clásica en disco · -s 0: sin swap · -v: detallado
+ERASE_DISKS="$DISK" setup-disk -v -m sys -s 0 "$DISK"
+
+step "Ajustes finales"
+# La raíz es la última partición del disco.
+base=$(basename "$DISK")
+root=""
+for p in /sys/block/"$base"/"$base"*; do
+    [ -e "$p/partition" ] && root="/dev/$(basename "$p")"
+done
+[ -n "$root" ] || die "no se encontró la partición raíz"
+mkdir -p "$TARGET"
+mount "$root" "$TARGET"
+trap 'umount "$TARGET" 2>/dev/null || true' EXIT
+
+# Contraseña de root (por stdin: nunca en la línea de órdenes).
+printf 'root:%s\n' "$ROOTPW" | chroot "$TARGET" chpasswd
+
+# Repositorios en línea para actualizaciones de Alpine (los de la ISO quedan comentados).
+cat >> "$TARGET"/etc/apk/repositories <<EOF
+https://dl-cdn.alpinelinux.org/alpine/edge/main
+https://dl-cdn.alpinelinux.org/alpine/edge/community
+EOF
+
+sync
+step "MakiOS se ha instalado en $DISK. Retira el medio de instalación y reinicia."

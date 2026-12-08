@@ -1,0 +1,28 @@
+#!/sbin/openrc-run
+# Servicio OpenRC de makid (MakiOS). Instalar como /etc/init.d/makid.
+
+name="makid"
+description="MakiOS daemon: integración con libvirt y gestión de sesiones"
+command="/usr/bin/makid"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+output_log="/var/log/makid.log"
+error_log="/var/log/makid.log"
+
+depend() {
+    need libvirtd
+    after net
+}
+
+start_pre() {
+    export MAKID_LISTEN="${MAKID_LISTEN:-127.0.0.1:7878}"
+    export MAKID_LIBVIRT_URI="${MAKID_LIBVIRT_URI:-qemu:///system}"
+    export MAKID_UI_DIR="${MAKID_UI_DIR:-/usr/share/makios/ui}"
+    export MAKID_ISO_DIRS="${MAKID_ISO_DIRS:-/var/lib/libvirt/isos}"
+    export RUST_LOG="${RUST_LOG:-makid=info}"
+    # En un MakiOS real el escritorio puede apagar y reiniciar el equipo.
+    export MAKID_POWER="${MAKID_POWER:-1}"
+    export MAKID_STATE_DIR="${MAKID_STATE_DIR:-/var/lib/makios}"
+    checkpath -d -m 0755 /var/lib/libvirt/isos
+    checkpath -d -m 0755 "$MAKID_STATE_DIR"
+}

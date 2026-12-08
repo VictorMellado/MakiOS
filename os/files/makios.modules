@@ -1,0 +1,5 @@
+# Módulos que MakiOS necesita para virtualizar.
+kvm_intel
+kvm_amd
+vhost_net
+tun

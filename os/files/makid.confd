@@ -1,0 +1,11 @@
+# Configuración de makid. Instalar como /etc/conf.d/makid.
+#MAKID_LISTEN="127.0.0.1:7878"
+#MAKID_LIBVIRT_URI="qemu:///system"
+#MAKID_UI_DIR="/usr/share/makios/ui"
+#MAKID_ISO_DIRS="/var/lib/libvirt/isos"
+#MAKID_STORAGE_POOL="default"
+#MAKID_STORAGE_PATH="/var/lib/libvirt/images"
+#MAKID_ALLOWED_HOSTS="localhost,127.0.0.1,[::1]"
+#MAKID_STATE_DIR="/var/lib/makios"
+#MAKID_POWER="1"
+#RUST_LOG="makid=info"

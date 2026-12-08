@@ -1,0 +1,118 @@
+# MakiOS — Plan de desarrollo
+
+Especificación de referencia: `MakiOS-PlataformaDeVirtualizacion.md` (documento de objetivos).
+
+## Arquitectura
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│  maki-ui (React + TypeScript)                                │
+│  Panel de VMs · creación · consola (noVNC) · recursos        │
+└───────────────▲──────────────────────────────────────────────┘
+                │ HTTP/JSON + WebSocket (127.0.0.1)
+┌───────────────┴──────────────────────────────────────────────┐
+│  makid (Rust, axum)                                          │
+│  ├─ libvirt   : integración (crate `virt`)                   │
+│  ├─ session   : Session Manager            (Nivel 2)         │
+│  ├─ profiles  : perfiles estático/dinámico (Nivel 3)         │
+│  └─ console   : proxy WebSocket → VNC de la VM               │
+└───────────────▲──────────────────────────────────────────────┘
+                │ API libvirt (qemu:///system)
+        libvirtd ─── QEMU/KVM ─── /dev/kvm
+                     Alpine Linux (OpenRC, musl)
+```
+
+Desktop Manager (Nivel 2): compositor Wayland `cage` en modo kiosco que
+abre `maki-ui` a pantalla completa en un webview (WebKitGTK / Tauri).
+
+## Entorno de desarrollo
+
+| Pieza | Dónde |
+|---|---|
+| Edición de código | CachyOS (anfitrión) |
+| Compilación para Alpine (musl) | Contenedor `alpine:edge` (Docker) |
+| Pruebas rápidas de integración | Contenedor Alpine *privilegiado* con `/dev/kvm`, libvirtd y makid ("MakiOS en contenedor") |
+| Pruebas de sistema (OpenRC, kiosco) | VM Alpine con virtualización anidada (requiere libvirt en el anfitrión) |
+| GPU passthrough / modo rendimiento | Hardware real (USB / partición) |
+
+## Fases
+
+### Nivel 1 — Prueba de concepto
+- [x] Repositorio y estructura del monorepo
+- [x] `makid`: conexión a libvirt, info del anfitrión
+- [x] `makid`: listar / consultar VMs (estado, vCPU, RAM, tiempo de CPU)
+- [x] `makid`: crear VM (disco qcow2 en pool `default`, ISO opcional, VNC)
+- [x] `makid`: iniciar, apagar, forzar apagado, reiniciar, pausar, reanudar, eliminar
+- [x] `maki-ui`: panel básico con recursos del anfitrión y lista de VMs
+- [x] `maki-ui`: formulario de creación y acciones de ciclo de vida
+- [x] Imagen Docker Alpine (build musl + runtime con libvirt/QEMU)
+- [x] Servicio OpenRC para `makid`
+- [x] Consola de la VM en el navegador (proxy WebSocket→VNC + noVNC) — adelanto del Nivel 2
+- [x] Edición de vCPU/RAM con la VM apagada — adelanto del Nivel 2
+- [ ] Script para crear la VM Alpine de pruebas de sistema (requiere libvirt en el anfitrión)
+
+**Verificado (2026-12-08)** en el contenedor Alpine edge (libvirt 12.9, QEMU 11.1, KVM):
+crear → arrancar un ISO de Alpine → consola con teclado en el navegador → pausar/reanudar/
+reiniciar/forzar apagado → cambiar recursos → eliminar con disco. Tests de makid: 6/6.
+
+Limitaciones conocidas:
+- «Apagar» envía ACPI: si el invitado no lo atiende (p. ej. el ISO live de Alpine), sigue encendido; usar «Forzar apagado».
+- ~~Windows 11 necesita UEFI + TPM (swtpm)~~ → resuelto en el Nivel 2.
+- Sin autenticación de usuario: la API confía en cualquiera con acceso a `127.0.0.1` del equipo.
+
+### Nivel 2 — Integración con el sistema
+- [x] Session Manager en makid (`/api/sessions`): sesión = VM + modo de visualización + política al salir; persistido en `sessions.json`
+- [x] Políticas de cambio: seguir en ejecución / pausar / guardar en disco (managed save) y restaurar al volver
+- [x] Selector de sistemas (pantalla de inicio) y dock de sesiones abiertas
+- [x] Cambio rápido: `Ctrl+Alt+Espacio` (conmutador), `Ctrl+Alt+1…9`, `Ctrl+Alt+0` (escritorio), `Ctrl+Alt+Intro` (ventana ⇄ pantalla completa), `Ctrl+Alt+B` (barra)
+- [x] Modos de visualización: ventanas movibles/redimensionables y pantalla completa con barra en el borde superior; transiciones animadas
+- [x] Pantallas persistentes con reconexión automática (cambio instantáneo entre sesiones)
+- [x] Edición de CPU/RAM desde la UI
+- [x] UEFI + arranque seguro + TPM 2.0 (requisitos de Windows 11)
+- [x] `maki-shell`: visor WebKitGTK propio a pantalla completa (navegación bloqueada al origen de la UI)
+- [x] Desktop Manager: servicio OpenRC `makios-desktop` (cage + maki-shell como usuario `maki`, vía seatd)
+- [x] Paquete Alpine `makios` (APKBUILD) y repositorio firmado
+- [x] ISO live de MakiOS con `mkimage` (perfil + overlay de configuración)
+- [x] Instalación en disco desde el escritorio: asistente (disco, nombre, contraseña de root, confirmación escribiendo el disco) → `makid` → `/usr/libexec/makios/install` (sobre `setup-disk -m sys`), con progreso en vivo
+- [x] Expulsar / cambiar la ISO de una VM (también en caliente)
+- [x] Menú del sistema: versión, live/instalado, BIOS/UEFI, reiniciar y apagar
+- [x] Red automática en todas las interfaces de cable (`dhcpcd`)
+- [ ] Modo integrado (aplicaciones del invitado en el escritorio) → Nivel 4
+
+**Verificado (2026-12-08):**
+- Escritorio en el navegador: selector, ventanas, pantalla completa, barra superior, conmutador (Ctrl+Alt+Espacio),
+  atajos Ctrl+Alt+1…9 / 0 / Intro, y la política «guardar en disco» con VMs reales (guardar 1,6 s, restaurar 0,25 s,
+  la pantalla se reconecta sola).
+- VM con UEFI + arranque seguro + TPM 2.0 arranca (firmware TianoCore + swtpm).
+- ISO live arrancada como VM: escritorio en tty1, KVM anidado, creación y apertura de VMs dentro.
+- **Instalación completa** en una VM (BIOS, disco virtual de 12 GB): instalar desde el escritorio (~30 s) →
+  expulsar ISO → «Reiniciar ahora» → arranca desde disco («instalado · BIOS»), con menos RAM usada; una VM creada
+  en el sistema instalado sigue ahí tras reiniciar.
+- **Instalación con UEFI** (GRUB EFI) en otra VM: mismo flujo → «instalado · UEFI».
+
+**Nivel 2: completado.** Pendiente conocido, sin bloquear el Nivel 3:
+- Hardware real sin probar (GPU, red Wi-Fi —no hay gestor Wi-Fi—, teclados no españoles/ingleses).
+- Los atajos los captura la instancia de MakiOS más externa (solo afecta al anidar).
+- La resolución del invitado se escala; no se adapta a la ventana (pedirle al invitado que cambie de resolución
+  dejaba la imagen recortada en pantallas HiDPI, así que se desactivó).
+- Driver de pruebas: escribir en un MakiOS anidado con automatización pierde modificadores (Mayús/Ctrl) por el doble
+  VNC; con un teclado real no ocurre.
+- En el live, `root` no tiene contraseña (en el instalado sí: se pide al instalar).
+
+### Nivel 3 — Gestión de recursos
+- [ ] Perfil estático: vCPU pinning, memoria fija, hugepages opcionales
+- [ ] Perfil dinámico: `cpu_shares`/cgroups, balloon de memoria, ajuste en caliente
+- [ ] Modo rendimiento: prioridad cgroup, pinning exclusivo, suspensión de otras VMs
+- [ ] GPU passthrough (VFIO) + Looking Glass (compilar para Alpine: no está empaquetado)
+- [ ] Asignación de USB/PCI desde la UI
+- [ ] Benchmarks de las configuraciones
+
+### Nivel 4 — Escritorio avanzado
+- [ ] Integración de aplicaciones invitadas (modo integrado)
+- [ ] Transiciones animadas entre sesiones
+- [ ] Compatibilidad ampliada de hardware
+
+## Decisiones tomadas
+- Backend en **Rust** (crate `virt` 0.5, axum 0.8): binario único, enlaza directamente con libvirt.
+- `makid` escucha por defecto en `127.0.0.1:7878`; el acceso a libvirt se hace con los permisos del usuario del servicio (grupo `libvirt` o root en el servicio OpenRC).
+- Desarrollo en CachyOS, validación continua en Alpine (contenedor).

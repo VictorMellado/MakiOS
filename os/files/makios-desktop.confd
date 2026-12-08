@@ -1,0 +1,6 @@
+# Configuración del escritorio de MakiOS. Instalar como /etc/conf.d/makios-desktop.
+# Distribución de teclado XKB (es, us, fr, de, latam...) y variante opcional.
+MAKI_KEYMAP="es"
+#MAKI_KEYMAP_VARIANT=""
+# Zoom de la interfaz (p. ej. 1.25 en pantallas de alta densidad).
+#MAKI_SCALE=""

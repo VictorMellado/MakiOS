@@ -1,0 +1,61 @@
+# Maintainer: MakiOS Project <dev@makios.invalid>
+pkgname=makios
+pkgver=0.3.0
+pkgrel=0
+pkgdesc="MakiOS: escritorio centrado en la virtualización (makid, interfaz y shell)"
+url="https://makios.dev"
+arch="x86_64"
+license="GPL-3.0-or-later"
+depends="
+	cage
+	dbus
+	dhcpcd
+	dnsmasq
+	font-dejavu
+	iptables
+	libvirt-client
+	libvirt-daemon
+	libvirt-qemu
+	mesa-dri-gallium
+	ovmf
+	qemu-hw-display-virtio-gpu
+	qemu-hw-display-virtio-vga
+	qemu-hw-usb-host
+	qemu-img
+	qemu-system-x86_64
+	seatd
+	swtpm
+	webkit2gtk-4.1
+	"
+makedepends="cargo libvirt-dev nodejs npm webkit2gtk-4.1-dev"
+install="$pkgname.pre-install $pkgname.post-install $pkgname.post-upgrade"
+options="net !check" # cargo/npm descargan dependencias; los tests se ejecutan aparte
+source="$pkgname-$pkgver.tar.gz"
+builddir="$srcdir/$pkgname-$pkgver"
+
+build() {
+	cd "$builddir/makid"
+	cargo build --release --locked
+	cd "$builddir/ui"
+	npm ci --no-audit --no-fund
+	npm run build
+	cd "$builddir/shell"
+	make
+}
+
+package() {
+	install -Dm755 "$builddir/makid/target/release/makid" "$pkgdir/usr/bin/makid"
+	install -Dm755 "$builddir/shell/maki-shell" "$pkgdir/usr/bin/maki-shell"
+	mkdir -p "$pkgdir/usr/share/makios"
+	cp -r "$builddir/ui/dist" "$pkgdir/usr/share/makios/ui"
+
+	local f="$builddir/os/files"
+	install -Dm755 "$f/desktop-session" "$pkgdir/usr/libexec/makios/desktop-session"
+	install -Dm755 "$f/install" "$pkgdir/usr/libexec/makios/install"
+	install -Dm755 "$f/makid.initd" "$pkgdir/etc/init.d/makid"
+	install -Dm644 "$f/makid.confd" "$pkgdir/etc/conf.d/makid"
+	install -Dm755 "$f/makios-desktop.initd" "$pkgdir/etc/init.d/makios-desktop"
+	install -Dm644 "$f/makios-desktop.confd" "$pkgdir/etc/conf.d/makios-desktop"
+	install -Dm644 "$f/makios.modules" "$pkgdir/etc/modules-load.d/makios.conf"
+	install -d -m755 "$pkgdir/var/lib/makios" "$pkgdir/var/lib/libvirt/isos"
+}

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Sesión gráfica de MakiOS: compositor kiosco (cage) con maki-shell.
+# La lanza el servicio OpenRC makios-desktop como usuario "maki".
+set -eu
+
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/makios-desktop}"
+export XDG_SESSION_TYPE=wayland
+export MAKI_URL="${MAKI_URL:-http://127.0.0.1:7878/}"
+export GDK_BACKEND=wayland
+export LIBSEAT_BACKEND=seatd
+# Distribución de teclado (XKB): MAKI_KEYMAP en /etc/conf.d/makios-desktop.
+export XKB_DEFAULT_LAYOUT="${MAKI_KEYMAP:-es}"
+[ -n "${MAKI_KEYMAP_VARIANT:-}" ] && export XKB_DEFAULT_VARIANT="$MAKI_KEYMAP_VARIANT"
+
+# Sin GPU con aceleración utilizable: renderizado por software.
+if [ ! -e /dev/dri/renderD128 ]; then
+    export WLR_RENDERER=pixman
+    export WEBKIT_DISABLE_COMPOSITING_MODE=1
+fi
+
+# -d: sin decoraciones de ventana · -s: permite cambiar de terminal (Ctrl+Alt+Fn)
+exec cage -d -s -- /usr/bin/maki-shell
