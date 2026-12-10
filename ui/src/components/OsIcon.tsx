@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import type { OsFamily } from "../api";
 
 /** Icono genérico por familia de sistema (sin logotipos de marca). */

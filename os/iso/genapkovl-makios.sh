@@ -1,4 +1,5 @@
 #!/bin/sh -e
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Genera el overlay de configuración (apkovl) de la ISO live de MakiOS.
 HOSTNAME="$1"
 if [ -z "$HOSTNAME" ]; then

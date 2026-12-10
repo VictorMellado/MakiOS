@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Type text into a libvirt VM (inside the makios container) with virsh send-key.
 
 Usage: vmtype.py DOMAIN "text"      (\\n = Enter) — US keyboard layout (Linux console).

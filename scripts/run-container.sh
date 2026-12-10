@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Arranca "MakiOS en contenedor": libvirtd + QEMU/KVM + makid + interfaz (Alpine).
 #
 #   scripts/run-container.sh            # construye (si hace falta) y arranca

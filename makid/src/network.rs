@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Network status and Wi-Fi management.
 //!
 //! Wired links are read from sysfs. Wi-Fi goes through iwd's D-Bus API

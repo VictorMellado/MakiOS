@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Runtime configuration, read from environment variables.
 
 use std::net::SocketAddr;

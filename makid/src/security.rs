@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Request guard for a local-only API.
 //!
 //! makid listens on localhost, but any web page open in a browser can still

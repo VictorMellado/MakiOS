@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Cliente tipado de la API de makid.
 
 export type OsFamily = "linux" | "windows" | "other";

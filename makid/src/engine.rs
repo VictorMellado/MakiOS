@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Resource engine: periodically reconciles the live state of running VMs
 //! with what their resource policies ask for (see `resources.rs`).
 

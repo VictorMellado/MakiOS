@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
 import { STATE_LABEL, type Session } from "../api";
 import { OsIcon } from "./OsIcon";

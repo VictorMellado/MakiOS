@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Arranca los servicios mínimos de MakiOS dentro del contenedor de pruebas.
 set -eu
 

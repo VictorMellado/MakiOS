@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from "react";
 import { api, formatBytes, formatMib, type HostStatus, type Media, type OsFamily, type VmDetail } from "../api";
 

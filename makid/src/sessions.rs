@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Session Manager.
 //!
 //! A *session* is a VM as seen from the desktop: whether its screen is open,

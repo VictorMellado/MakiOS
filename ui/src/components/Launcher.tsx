@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { formatMib, MODE_LABEL, OS_LABEL, STATE_LABEL, type Session } from "../api";
 import { OsIcon } from "./OsIcon";
 

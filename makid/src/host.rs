@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Host resource sampling from `/proc` (makid runs on the virtualization host).
 
 use std::sync::Mutex;

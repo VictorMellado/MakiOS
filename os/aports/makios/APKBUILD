@@ -66,4 +66,6 @@ package() {
 	install -Dm644 "$f/makios-desktop.confd" "$pkgdir/etc/conf.d/makios-desktop"
 	install -Dm644 "$f/makios.modules" "$pkgdir/etc/modules-load.d/makios.conf"
 	install -d -m755 "$pkgdir/var/lib/makios" "$pkgdir/var/lib/libvirt/isos"
+	install -Dm644 "$builddir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+	install -Dm644 "$builddir/TRADEMARKS.md" "$pkgdir/usr/share/licenses/$pkgname/TRADEMARKS.md"
 }

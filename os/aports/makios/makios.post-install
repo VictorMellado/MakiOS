@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Acceso a GPU, entrada, asiento (seatd) y audio para la sesión gráfica.
 for g in video input seat audio render; do
 	getent group "$g" >/dev/null && addgroup maki "$g" 2>/dev/null

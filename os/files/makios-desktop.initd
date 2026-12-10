@@ -1,4 +1,5 @@
 #!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Escritorio de MakiOS (Desktop Manager): cage + maki-shell en la pantalla principal.
 
 name="makios-desktop"

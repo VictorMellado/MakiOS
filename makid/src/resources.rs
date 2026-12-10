@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Resource profiles and performance mode (Level 3).
 //!
 //! Each VM carries a [`ResourcePolicy`] in its libvirt metadata. The

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from "react";
 import { api, formatBytes, type CatalogEntry, type Media, type Transfer, type UsbIso } from "../api";
 import { usePoll } from "../hooks";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! WebSocket → VNC proxy, so the UI can show a VM's screen with noVNC.
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};

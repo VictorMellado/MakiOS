@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
 import { api, type NetworkStatus, type WifiNetwork } from "../api";
 import { usePoll } from "../hooks";

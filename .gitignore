@@ -42,3 +42,6 @@ Thumbs.db
 *.log
 *.tmp
 *.part
+
+# Python
+__pycache__/

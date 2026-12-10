@@ -1,4 +1,5 @@
 #!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Servicio OpenRC de makid (MakiOS). Instalar como /etc/init.d/makid.
 
 name="makid"

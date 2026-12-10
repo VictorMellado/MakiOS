@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Host system management: live-mode detection, disk installer and power.
 //!
 //! The installer itself is a shell script (`/usr/libexec/makios/install`)

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Perfil de mkimage para la ISO live de MakiOS.
 profile_makios() {
 	profile_standard

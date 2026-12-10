@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Se ejecuta DENTRO del contenedor constructor (ver scripts/build-iso.sh).
 #   /src  : el repositorio (solo lectura)
 #   /out  : resultados (repositorio apk e ISO)

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Builds the boot splash (inline SVG + CSS) from ui/public/makios-logo.svg.
 
 Writes it into ui/index.html (between the SPLASH markers) and shell/splash.html,

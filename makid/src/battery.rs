@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Battery and AC adapter status from `/sys/class/power_supply`.
 
 use std::path::{Path, PathBuf};

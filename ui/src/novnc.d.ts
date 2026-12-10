@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Tipos mínimos de noVNC (el paquete no incluye declaraciones).
 declare module "@novnc/novnc" {
   export default class RFB extends EventTarget {

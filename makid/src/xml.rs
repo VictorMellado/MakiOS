@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Generation and parsing of libvirt domain XML.
 
 use serde::{Deserialize, Serialize};

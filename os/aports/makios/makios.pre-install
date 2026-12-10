@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 addgroup -S maki 2>/dev/null
 adduser -S -D -H -h /var/lib/makios -s /sbin/nologin -G maki -g "Escritorio de MakiOS" maki 2>/dev/null
 exit 0

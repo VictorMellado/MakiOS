@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { formatMib, STATE_LABEL, type DisplayMode, type EngineStatus, type HostStatus, type LeavePolicy, type Session } from "../api";
 import { OsIcon } from "./OsIcon";
 import { VmDetailPanel } from "./VmDetailPanel";

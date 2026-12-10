@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
 import { api, formatMib, type HostStatus, type Session, type SystemInfo } from "../api";
 import { useClock } from "../hooks";

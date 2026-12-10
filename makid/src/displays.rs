@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Host screens, as published by the desktop session (`wlr-randr --json`).
 
 use serde::{Deserialize, Serialize};

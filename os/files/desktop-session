@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Sesión gráfica de MakiOS: compositor kiosco (cage) con maki-shell.
 # La lanza el servicio OpenRC makios-desktop como usuario "maki".
 set -eu

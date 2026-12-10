@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Host devices that can be given to a VM: PCI (GPU passthrough via VFIO) and USB.
 //!
 //! Everything is read from sysfs. Assignment uses libvirt `<hostdev managed='yes'>`,

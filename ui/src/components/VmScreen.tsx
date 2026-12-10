@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import RFB from "@novnc/novnc";
 import { api, type VmState } from "../api";

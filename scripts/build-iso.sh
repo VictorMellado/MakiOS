@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Construye el paquete makios y la ISO live de MakiOS en un contenedor Alpine.
 # Resultado: out/iso/makios-*.iso   (repositorio apk firmado en out/repo)
 set -eu

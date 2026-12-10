@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Installation media: catalog of distributions, downloads, USB import.
 //!
 //! Catalog entries do not hard-code versions: the official index page is read

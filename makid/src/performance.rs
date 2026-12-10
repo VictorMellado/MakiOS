@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Performance mode: one VM takes the whole machine.
 //!
 //! Starting a VM whose policy has `performance` on:

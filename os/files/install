@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Instalador de MakiOS: copia el sistema live al disco indicado.
 #
 #   install DISCO [NOMBRE_EQUIPO]      (contraseña de root por la entrada estándar)

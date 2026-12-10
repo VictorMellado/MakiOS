@@ -215,5 +215,17 @@ on the command line.
 
 ## License
 
-Not chosen yet. The package metadata (`makid/Cargo.toml`, `os/aports/makios/APKBUILD`)
-provisionally declares `GPL-3.0-or-later`.
+Copyright © 2026 Victor Mellado and the MakiOS contributors.
+
+MakiOS is free software: you can redistribute it and/or modify it under the terms of the
+**GNU General Public License, version 3 or (at your option) any later version**. It is
+distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY. See
+[`LICENSE`](LICENSE) for the full text. Source files carry the SPDX identifier
+`GPL-3.0-or-later`.
+
+The **MakiOS name, logo and icon are not under the GPL**: you can use them to talk about
+MakiOS and in unmodified builds, but modified versions must use a different name and logo.
+See [`TRADEMARKS.md`](TRADEMARKS.md).
+
+The ISO images also contain Alpine Linux and third-party software (Linux, libvirt, QEMU,
+WebKitGTK, noVNC, React…), each under its own license.

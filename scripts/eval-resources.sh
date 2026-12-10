@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Evaluación de los perfiles de recursos (Nivel 3) en «MakiOS en contenedor».
 #
 # Crea dos VMs (bench-a y bench-b, 4 vCPU cada una) desde la ISO de Alpine y

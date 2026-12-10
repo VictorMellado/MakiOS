@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Cliente de la sesión gráfica (se ejecuta dentro de cage).
 #
 # Mantiene cada pantalla en su resolución preferida: cuando se conecta un

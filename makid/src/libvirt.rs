@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! libvirt integration: the only module that talks to libvirt.
 //!
 //! All functions here are blocking; call them through `tokio::task::spawn_blocking`.

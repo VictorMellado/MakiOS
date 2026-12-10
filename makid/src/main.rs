@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! makid — MakiOS daemon.
 //!
 //! Bridges the MakiOS UI with libvirt (KVM/QEMU). Future home of the Session

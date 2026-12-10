@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Ejecuta cargo dentro del contenedor Alpine de desarrollo (musl + libvirt-dev).
 # Uso: scripts/dev-cargo.sh test | build --release | clippy ...
 set -eu
