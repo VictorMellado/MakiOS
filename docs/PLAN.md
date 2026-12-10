@@ -162,6 +162,12 @@ Solución completa: agente en el invitado (SPICE vdagent) → pendiente.
       añade el que necesita el equipo), WebKit con modo de bajo consumo y límite de memoria, 2 consolas
       de texto en vez de 5. Live en VM de 4 GiB: +463 MB libres (2 099 → 2 562 MB)
 
+### 0.6.1 — Identidad visual
+- [x] Logo e icono propios (cobaya): icono en la barra superior y en el menú de sistema, logo en el
+      instalador y en el README
+- [x] Animación de arranque: `maki-shell` la muestra en cuanto arranca la sesión gráfica, espera a
+      makid sin reiniciarla y la interfaz la desvanece al tener datos (`scripts/gen-splash.py`)
+
 ### Nivel 4 — Escritorio avanzado
 - [ ] Integración de aplicaciones invitadas (modo integrado)
 - [ ] Transiciones animadas entre sesiones

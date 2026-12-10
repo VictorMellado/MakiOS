@@ -65,6 +65,7 @@ export function InstallDialog({ system, onClose }: Props) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !running && onClose()}>
       <div className="modal wide">
+        <img className="install-logo" src="/makios-logo.svg" alt="MakiOS" />
         <h2>Instalar MakiOS en el disco</h2>
 
         {!state ? (

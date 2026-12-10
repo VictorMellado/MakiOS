@@ -29,8 +29,10 @@ export function TopPanel({ host: h, view, onView, dock, active, onActivate, onHo
   return (
     <header className="topbar">
       <button className="brand" onClick={onHome} title="Escritorio (Ctrl+Alt+0)">
-        <img src="/maki.svg" alt="" width={26} height={26} />
-        <span>MakiOS</span>
+        <img src="/maki.svg" alt="" width={30} height={30} />
+        <span>
+          Maki<em>OS</em>
+        </span>
       </button>
       <nav className="tabs">
         <button className={view === "launcher" ? "active" : ""} onClick={() => onView("launcher")}>
@@ -128,7 +130,10 @@ function PowerMenu({ system }: { system: SystemInfo | null }) {
       {open && (
         <div className="menu" role="menu">
           <div className="menu-head">
-            <b>MakiOS {system?.version}</b>
+            <b className="menu-brand">
+              <img src="/maki.svg" alt="" width={22} height={22} />
+              MakiOS {system?.version}
+            </b>
             <span className="muted small">
               {system?.hostname} · {system?.live ? "live" : "instalado"} · {system?.efi ? "UEFI" : "BIOS"}
             </span>

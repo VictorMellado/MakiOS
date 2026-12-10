@@ -1,6 +1,6 @@
 # Maintainer: MakiOS Project <dev@makios.invalid>
 pkgname=makios
-pkgver=0.6.0
+pkgver=0.6.1
 pkgrel=0
 pkgdesc="MakiOS: escritorio centrado en la virtualización (makid, interfaz y shell)"
 url="https://makios.dev"
@@ -53,6 +53,8 @@ package() {
 	install -Dm755 "$builddir/shell/maki-shell" "$pkgdir/usr/bin/maki-shell"
 	mkdir -p "$pkgdir/usr/share/makios"
 	cp -r "$builddir/ui/dist" "$pkgdir/usr/share/makios/ui"
+	install -Dm644 "$builddir/shell/splash.html" "$pkgdir/usr/share/makios/splash.html"
+	install -Dm644 "$builddir/ui/public/maki.svg" "$pkgdir/usr/share/pixmaps/makios.svg"
 
 	local f="$builddir/os/files"
 	install -Dm755 "$f/desktop-session" "$pkgdir/usr/libexec/makios/desktop-session"

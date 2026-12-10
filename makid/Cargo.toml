@@ -1,6 +1,6 @@
 [package]
 name = "makid"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
 description = "MakiOS daemon: libvirt integration, session and resource management"
 license = "GPL-3.0-or-later"

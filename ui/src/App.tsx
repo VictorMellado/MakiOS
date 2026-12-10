@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type DisplayMode, type LeavePolicy, type Session, type SessionsView } from "./api";
 import { usePoll } from "./hooks";
+import { hideSplash } from "./splash";
 import { Admin } from "./components/Admin";
 import { InstallDialog } from "./components/InstallDialog";
 import { MediaDialog } from "./components/MediaDialog";
@@ -34,6 +35,14 @@ export default function App() {
   const system = usePoll(api.system, 30000);
   const engine = usePoll(api.resources, 3000);
   const displays = usePoll(api.displays, 10000);
+  // The boot splash leaves as soon as makid answers (or clearly fails to).
+  useEffect(() => {
+    if (sv.data || sv.error) hideSplash();
+  }, [sv.data, sv.error]);
+  useEffect(() => {
+    const t = window.setTimeout(hideSplash, 15000);
+    return () => window.clearTimeout(t);
+  }, []);
   const [installing, setInstalling] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
   const [view, setView] = useState<HomeView>("launcher");

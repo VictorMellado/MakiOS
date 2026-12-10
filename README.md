@@ -1,212 +1,219 @@
+<p align="center"><img src="ui/public/makios-logo.svg" alt="MakiOS" width="420"></p>
+
 # MakiOS
 
-**MakiOS** es un sistema operativo de escritorio basado en **Alpine Linux** y construido
-alrededor de la virtualización. En lugar de un escritorio convencional con una aplicación
-para máquinas virtuales, el escritorio *son* tus sistemas: Windows, Linux u otros, cada uno
-en su VM (KVM/QEMU + libvirt), con cambio instantáneo entre ellos y un **modo rendimiento**
-que le da a una VM el equipo entero —todos los núcleos, casi toda la RAM y una GPU
-dedicada— para acercarse al rendimiento nativo.
+**MakiOS** is a desktop operating system based on **Alpine Linux** and built around
+virtualization. Instead of a conventional desktop with a virtual machine app, the desktop
+*is* your systems: Windows, Linux or others, each in its own VM (KVM/QEMU + libvirt), with
+instant switching between them and a **performance mode** that hands one VM the whole
+machine (every core, almost all the RAM and a dedicated GPU) to get as close to native
+performance as possible.
 
-> Estado: **versión 0.6.0, en desarrollo.** Niveles 1 a 3 del plan completados y probados en
-> máquinas virtuales; pendiente de validación en hardware real. Plan y estado detallado en
-> [`docs/PLAN.md`](docs/PLAN.md); evaluación de rendimiento en
-> [`docs/EVALUACION.md`](docs/EVALUACION.md).
+> Status: **version 0.6.1, in development.** Levels 1 to 3 of the plan are complete and tested
+> in virtual machines; validation on real hardware is pending. Detailed plan and status in
+> [`docs/PLAN.md`](docs/PLAN.md); performance evaluation in
+> [`docs/EVALUACION.md`](docs/EVALUACION.md) (both in Spanish).
 
-## Características
+## Features
 
-- **Selector de sistemas** como pantalla de inicio, dock de sesiones abiertas y conmutador
-  rápido con atajos de teclado.
-- **Modos de visualización:** ventanas movibles y redimensionables, o pantalla completa con una
-  barra que aparece en el borde superior. La resolución del invitado sigue al tamaño de la
-  ventana (según el sistema invitado, ver limitaciones).
-- **Políticas al cambiar de sistema:** seguir en ejecución, pausar, o guardar en disco y liberar
-  CPU y RAM (al volver, continúa donde estaba).
-- **Perfiles de recursos por VM:**
-  - *Estático*: CPU y RAM fijas, con núcleos dedicados opcionales.
-  - *Dinámico*: la RAM sigue el uso real (balloon) y el sistema en uso recibe más CPU.
-- **Modo rendimiento:** la VM arranca con todos los núcleos (topología de un zócalo), casi toda
-  la RAM libre y las GPUs que elijas (VFIO). Las demás VMs se guardan en disco y vuelven al
-  apagarla; con GPU propia, teclado y ratón pasan a la VM (**Ctrl izquierdo + Ctrl derecho**
-  los alterna). Puede ocupar una pantalla concreta o todas.
-- **Dispositivos del equipo:** GPUs y otros PCI (grupos IOMMU) y USB asignables a una VM, con
-  protecciones (GPU que usa MakiOS, teclados y ratones).
-- **Imágenes ISO:** catálogo de distribuciones que descarga siempre la última versión (Ubuntu,
-  Fedora, Linux Mint, Debian, Arch, Alpine), descarga desde cualquier URL e importación
-  desde USB.
-- **UEFI, arranque seguro y TPM 2.0** (requisitos de Windows 11).
-- **Sistema completo:** ISO live, instalador gráfico en disco (BIOS y UEFI), Wi-Fi (iwd), red por
-  cable automática, batería en portátiles, menú de apagado y reinicio.
+- **System picker** as the home screen, a dock of open sessions and a quick switcher with
+  keyboard shortcuts.
+- **Display modes:** movable, resizable windows, or fullscreen with a bar that appears at the
+  top edge. The guest resolution follows the window size (depending on the guest OS, see
+  limitations).
+- **Policies when switching systems:** keep running, pause, or save to disk and free CPU and
+  RAM (it resumes where it left off when you come back).
+- **Per-VM resource profiles:**
+  - *Static*: fixed CPU and RAM, with optional dedicated cores.
+  - *Dynamic*: RAM follows real usage (balloon) and the system in use gets more CPU.
+- **Performance mode:** the VM boots with every core (single-socket topology), almost all the
+  free RAM and the GPUs you choose (VFIO). The other VMs are saved to disk and come back when
+  it shuts down; with its own GPU, keyboard and mouse go to the VM (**Left Ctrl + Right Ctrl**
+  toggles them). It can take one specific screen or all of them.
+- **Host devices:** GPUs and other PCI devices (IOMMU groups) and USB devices can be assigned
+  to a VM, with safeguards (the GPU MakiOS is using, keyboards and mice).
+- **ISO images:** a catalog of distributions that always downloads the latest release (Ubuntu,
+  Fedora, Linux Mint, Debian, Arch, Alpine), download from any URL and import from USB.
+- **UEFI, Secure Boot and TPM 2.0** (Windows 11 requirements).
+- **Complete system:** live ISO with an animated boot splash, graphical installer to disk
+  (BIOS and UEFI), Wi-Fi (iwd), automatic wired networking, laptop battery indicator, power
+  off and reboot menu.
 
-## Probarlo
+## Trying it
 
-### En un equipo (USB)
+### On a computer (USB)
 
-1. Descarga o construye la ISO (`scripts/build-iso.sh`, ver abajo) y grábala en un USB.
-   **Se borra todo el USB.**
+1. Download or build the ISO (`scripts/build-iso.sh`, see below) and write it to a USB drive.
+   **The whole USB drive is erased.**
    ```sh
-   sudo dd if=out/iso/makios-0.6.0-x86_64.iso of=/dev/sdX bs=4M conv=fsync status=progress
+   sudo dd if=out/iso/makios-0.6.1-x86_64.iso of=/dev/sdX bs=4M conv=fsync status=progress
    ```
-2. En la BIOS/UEFI del equipo: activa la virtualización (**Intel VT-x / AMD-V**) y, para dar
-   GPUs a las VMs, el **IOMMU** (Intel VT-d / AMD-Vi). Desactiva el arranque seguro del
-   equipo: MakiOS no está firmado para él.
-3. Arranca desde el USB. En un minuto aproximadamente aparece el escritorio en modo
-   **LIVE**: todo vive en la RAM y se pierde al apagar.
-4. Para instalarlo, pulsa **«Instalar en disco»** en la barra superior: eliges disco, nombre
-   del equipo y contraseña de root, y confirmas escribiendo el nombre del disco (**se borra
-   entero**). Al terminar, retira el USB y pulsa «Reiniciar ahora».
+2. In the computer's BIOS/UEFI: enable virtualization (**Intel VT-x / AMD-V**) and, to give
+   GPUs to VMs, the **IOMMU** (Intel VT-d / AMD-Vi). Disable the computer's Secure Boot:
+   MakiOS is not signed for it.
+3. Boot from the USB drive. After about a minute the desktop appears in **LIVE** mode:
+   everything lives in RAM and is lost on power off.
+4. To install it, press **"Instalar en disco"** (Install to disk) in the top bar: choose the
+   disk, the hostname and the root password, and confirm by typing the disk name (**it is
+   fully erased**). When it finishes, remove the USB drive and press "Reiniciar ahora"
+   (Reboot now).
 
-Consolas de texto en **Ctrl+Alt+F2** y **F3** (en el live, `root` sin contraseña). Registros
-en `/var/log/makid.log` y `/var/log/makios-desktop.log`.
+Text consoles on **Ctrl+Alt+F2** and **F3** (in live mode, `root` with no password). Logs in
+`/var/log/makid.log` and `/var/log/makios-desktop.log`.
 
-### En contenedor (desarrollo, sin instalar nada)
+> The user interface is currently in Spanish.
 
-Requisitos: Docker y `/dev/kvm`. Arranca libvirt, QEMU, makid y la interfaz en un contenedor
-Alpine:
+### In a container (development, nothing to install)
+
+Requirements: Docker and `/dev/kvm`. Runs libvirt, QEMU, makid and the UI in an Alpine
+container:
 
 ```sh
-scripts/run-container.sh                         # construye la imagen y arranca
-MAKIOS_ISO_DIR=~/ISOs scripts/run-container.sh   # además monta tus ISOs (solo lectura)
+scripts/run-container.sh                         # builds the image and starts it
+MAKIOS_ISO_DIR=~/ISOs scripts/run-container.sh   # also mounts your ISOs (read-only)
 ```
 
-Abre <http://localhost:7878>.
+Open <http://localhost:7878>.
 
-- Registros: `docker logs -f makios`.
-- Parar: `docker rm -f makios`. Las VMs y los discos se conservan en los volúmenes
-  `makios-libvirt` y `makios-libvirt-etc`.
-- Tras cambiar el código: `MAKIOS_REBUILD=1 scripts/run-container.sh`.
-- Argumentos extra de Docker: `MAKIOS_DOCKER_ARGS="..."`, por ejemplo para simular una
-  batería con `-v /ruta:/psu -e MAKID_POWER_SUPPLY_DIR=/psu`.
+- Logs: `docker logs -f makios`.
+- Stop: `docker rm -f makios`. VMs and disks are kept in the `makios-libvirt` and
+  `makios-libvirt-etc` volumes.
+- After changing the code: `MAKIOS_REBUILD=1 scripts/run-container.sh`.
+- Extra Docker arguments: `MAKIOS_DOCKER_ARGS="..."`, for example to simulate a battery with
+  `-v /path:/psu -e MAKID_POWER_SUPPLY_DIR=/psu`.
 
-El contenedor se ejecuta como `--privileged` porque libvirtd gestiona cgroups, redes y
-dispositivos: úsalo solo en tu equipo de desarrollo. En el contenedor no hay prioridades de
-CPU (cgroups) ni apagado o reinicio del anfitrión.
+The container runs `--privileged` because libvirtd manages cgroups, networks and devices:
+only use it on your development machine. Inside the container there are no CPU priorities
+(cgroups) and no host power off or reboot.
 
-## Uso
+## Usage
 
-| Atajo | Acción |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+Alt+Espacio` (mantén Ctrl+Alt) | Conmutador de sistemas; suelta para cambiar, `Esc` cancela |
-| `Ctrl+Alt+1…9` | Ir al sistema N del selector |
-| `Ctrl+Alt+0` | Volver al escritorio de MakiOS |
-| `Ctrl+Alt+Intro` | Ventana ⇄ pantalla completa |
-| `Ctrl+Alt+B` | Mostrar la barra en pantalla completa (o lleva el ratón al borde superior) |
-| `Ctrl izq.` + `Ctrl der.` | Con GPU propia en modo rendimiento: teclado y ratón entre la VM y MakiOS |
+| `Ctrl+Alt+Space` (hold Ctrl+Alt) | System switcher; release to switch, `Esc` cancels |
+| `Ctrl+Alt+1…9` | Go to system N in the picker |
+| `Ctrl+Alt+0` | Back to the MakiOS desktop |
+| `Ctrl+Alt+Enter` | Window ⇄ fullscreen |
+| `Ctrl+Alt+B` | Show the bar in fullscreen (or move the mouse to the top edge) |
+| `Left Ctrl` + `Right Ctrl` | With its own GPU in performance mode: keyboard and mouse between the VM and MakiOS |
 
-- **ISOs:** *Administrar → Imágenes ISO…*, o el enlace del diálogo de crear VM.
-- **Perfil, rendimiento y dispositivos:** *Administrar → (VM) → Perfil y rendimiento /
-  Dispositivos del equipo*.
-- **Red:** el icono de la barra (cable o Wi-Fi: elegir red, contraseña, olvidar).
-- **Batería:** en portátiles, el porcentaje aparece dentro del icono y un rayo indica que está
-  cargando.
-- **Configuración del escritorio** en `/etc/conf.d/makios-desktop`: distribución de teclado
-  (`MAKI_KEYMAP`, por defecto `es`), zoom (`MAKI_SCALE`) y memoria máxima de la interfaz
-  (`MAKI_WEB_MEMORY_MB`, por defecto 384). El servicio `makid` se configura en
-  `/etc/conf.d/makid`.
+- **ISOs:** *Administrar → Imágenes ISO…* (Manage → ISO images), or the link in the create
+  VM dialog.
+- **Profile, performance and devices:** *Administrar → (VM) → Perfil y rendimiento /
+  Dispositivos del equipo* (Manage → (VM) → Profile and performance / Host devices).
+- **Network:** the icon in the bar (wired or Wi-Fi: pick a network, password, forget).
+- **Battery:** on laptops the percentage is shown inside the icon and a bolt means it is
+  charging.
+- **Desktop settings** in `/etc/conf.d/makios-desktop`: keyboard layout (`MAKI_KEYMAP`,
+  default `es`), zoom (`MAKI_SCALE`) and the UI memory limit (`MAKI_WEB_MEMORY_MB`, default
+  384). The `makid` service is configured in `/etc/conf.d/makid`.
 
-## Arquitectura
+## Architecture
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ cage (compositor Wayland kiosco) ── maki-shell (WebKitGTK)       │  Desktop Manager
+│ cage (kiosk Wayland compositor) ── maki-shell (WebKitGTK)        │  Desktop Manager
 │   └─ ui: React + TypeScript · noVNC                              │
 └───────────────▲──────────────────────────────────────────────────┘
-                │ HTTP/JSON + WebSocket, solo 127.0.0.1
+                │ HTTP/JSON + WebSocket, 127.0.0.1 only
 ┌───────────────┴──────────────────────────────────────────────────┐
 │ makid (Rust, axum)                                               │
-│  libvirt · sesiones · motor de recursos · modo rendimiento ·     │
-│  dispositivos · imágenes ISO · red (iwd/D-Bus) · sistema         │
+│  libvirt · sessions · resource engine · performance mode ·       │
+│  devices · ISO images · network (iwd/D-Bus) · system             │
 └───────────────▲──────────────────────────────────────────────────┘
-                │ API de libvirt (qemu:///system)
+                │ libvirt API (qemu:///system)
       libvirtd ── QEMU/KVM ── VFIO          Alpine Linux · OpenRC · musl
 ```
 
-## Estructura del repositorio
+## Repository layout
 
-| Ruta | Contenido |
+| Path | Contents |
 |---|---|
-| `makid/` | Servicio en Rust: API local sobre libvirt, sesiones, motor de recursos (`resources.rs`, `engine.rs`), modo rendimiento (`performance.rs`), dispositivos, imágenes, red, batería, instalador y proxy VNC |
-| `ui/` | Escritorio en React + TypeScript (Vite) |
-| `shell/` | `maki-shell`: visor WebKitGTK a pantalla completa para `cage` |
-| `os/` | Distribución: paquete Alpine (`aports/makios`), servicios OpenRC, sesión gráfica, instalador y perfil de la ISO (`iso/`) |
-| `alpine/` | Imágenes Docker: `dev` (compilación musl) y `runtime` («MakiOS en contenedor») |
-| `scripts/` | `run-container.sh`, `build-iso.sh`, `dev-cargo.sh`, `eval-resources.sh`, `vmtype.py` |
-| `docs/` | Plan por niveles, estado y evaluación |
+| `makid/` | Rust service: local API over libvirt, sessions, resource engine (`resources.rs`, `engine.rs`), performance mode (`performance.rs`), devices, images, network, battery, installer and VNC proxy |
+| `ui/` | Desktop in React + TypeScript (Vite); logo and icon in `ui/public/` |
+| `shell/` | `maki-shell`: fullscreen WebKitGTK viewer for `cage`, plus the boot splash page |
+| `os/` | Distribution: Alpine package (`aports/makios`), OpenRC services, graphical session, installer and ISO profile (`iso/`) |
+| `alpine/` | Docker images: `dev` (musl builds) and `runtime` ("MakiOS in a container") |
+| `scripts/` | `run-container.sh`, `build-iso.sh`, `dev-cargo.sh`, `eval-resources.sh`, `vmtype.py`, `gen-splash.py` (regenerates the boot animation from `ui/public/makios-logo.svg`) |
+| `docs/` | Plan by levels, status and evaluation (in Spanish) |
 
-## Compilar la ISO
+## Building the ISO
 
 ```sh
-scripts/build-iso.sh                       # resultado: out/iso/makios-<versión>-x86_64.iso
-MAKIOS_REBUILD_PKG=1 scripts/build-iso.sh  # fuerza recompilar el paquete makios
+scripts/build-iso.sh                       # output: out/iso/makios-<version>-x86_64.iso
+MAKIOS_REBUILD_PKG=1 scripts/build-iso.sh  # forces a rebuild of the makios package
 ```
 
-Todo se hace en contenedores Alpine (no necesita Alpine en el equipo):
-- compila makid (Rust), la interfaz (Node) y maki-shell (C);
-- empaqueta todo como `makios` y lo firma con una clave propia, guardada en el volumen
-  Docker `makios-keys` (consérvalo para firmar las actualizaciones);
-- genera la ISO con `mkimage` de Alpine.
+Everything runs in Alpine containers (no Alpine needed on your machine):
+- builds makid (Rust), the UI (Node) and maki-shell (C);
+- packages everything as `makios` and signs it with a dedicated key, stored in the
+  `makios-keys` Docker volume (keep it to sign updates);
+- generates the ISO with Alpine's `mkimage`.
 
-La primera vez tarda unos 15-20 minutos.
+The first build takes about 15-20 minutes.
 
-## Desarrollo
+## Development
 
 ```sh
-scripts/dev-cargo.sh test                  # tests de makid (en Alpine/musl, con el driver test:/// de libvirt)
+scripts/dev-cargo.sh test                  # makid tests (on Alpine/musl, with libvirt's test:/// driver)
 scripts/dev-cargo.sh clippy --all-targets
 scripts/dev-cargo.sh fmt
 
-cd ui && npm install && npm run dev        # interfaz con recarga en caliente: http://localhost:5173
-                                           # (API: makid en http://127.0.0.1:7878; cámbialo con MAKID_URL)
+cd ui && npm install && npm run dev        # UI with hot reload: http://localhost:5173
+                                           # (API: makid at http://127.0.0.1:7878; change it with MAKID_URL)
 
-scripts/eval-resources.sh                  # evaluación de perfiles y modo rendimiento (contenedor)
+scripts/eval-resources.sh                  # resource profile and performance mode evaluation (container)
+python3 scripts/gen-splash.py "$PWD"       # after changing the logo: regenerate the boot splash
 ```
 
-## API de makid
+## makid API
 
-Escucha solo en `127.0.0.1:7878`. Las peticiones que modifican algo llevan la cabecera
-`X-Maki-Request: 1`.
+Listens on `127.0.0.1:7878` only. Requests that change anything carry the
+`X-Maki-Request: 1` header.
 
-| Método | Ruta | Descripción |
+| Method | Path | Description |
 |---|---|---|
-| GET | `/api/host` | CPU, memoria, uso, KVM, versión de libvirt |
-| GET · POST | `/api/vms` | Listar · crear `{name, os, vcpus, memory_mib, disk_gib, iso_path?, start, uefi?, tpm?}` |
-| GET · PATCH · DELETE | `/api/vms/{uuid}` | Detalle · `{vcpus, memory_mib}` (apagada) · eliminar (`?remove_disks=true`) |
-| POST | `/api/vms/{uuid}/actions/{start\|shutdown\|destroy\|reboot\|reset\|pause\|resume\|save}` | Ciclo de vida |
-| GET (WebSocket) | `/api/vms/{uuid}/console` | Pantalla VNC |
-| POST | `/api/vms/{uuid}/media` | Insertar `{iso_path}` o expulsar `{iso_path: null}` la ISO |
-| GET · PUT | `/api/vms/{uuid}/resources` | Política: `{profile, dedicated_cpus, min_memory_mib, performance, perf_gpus, perf_screen}` |
-| POST | `/api/vms/{uuid}/devices` · `/devices/remove` | Asignar o quitar `{type: pci, address}` / `{type: usb, vendor_id, product_id}` (`force` para confirmar) |
-| GET | `/api/resources` | Estado del motor de recursos y del modo rendimiento |
-| GET | `/api/host/devices` · `/api/displays` | Dispositivos PCI/USB · pantallas del escritorio |
-| GET · POST | `/api/sessions` · `/{uuid}/activate` · `/home` · `/{uuid}/close` · PATCH `/{uuid}` | Sesiones |
-| GET · POST | `/api/media` · `/api/media/catalog` · `/api/media/downloads` (`/clear`, `/{id}/cancel`) | ISOs, catálogo y descargas |
-| GET · POST | `/api/media/usb` · `/usb/import` · `/usb/eject` · `/api/media/delete` | ISOs desde USB, borrar |
-| GET · POST | `/api/system` · `/disks` · `/install` · `/power` · `/battery` | Sistema, instalador, energía, batería |
-| GET · POST | `/api/network` · `/network/wifi/{networks,scan,connect,disconnect,forget,power}` | Red y Wi-Fi |
+| GET | `/api/host` | CPU, memory, usage, KVM, libvirt version |
+| GET · POST | `/api/vms` | List · create `{name, os, vcpus, memory_mib, disk_gib, iso_path?, start, uefi?, tpm?}` |
+| GET · PATCH · DELETE | `/api/vms/{uuid}` | Details · `{vcpus, memory_mib}` (powered off) · delete (`?remove_disks=true`) |
+| POST | `/api/vms/{uuid}/actions/{start\|shutdown\|destroy\|reboot\|reset\|pause\|resume\|save}` | Lifecycle |
+| GET (WebSocket) | `/api/vms/{uuid}/console` | VNC display |
+| POST | `/api/vms/{uuid}/media` | Insert `{iso_path}` or eject `{iso_path: null}` the ISO |
+| GET · PUT | `/api/vms/{uuid}/resources` | Policy: `{profile, dedicated_cpus, min_memory_mib, performance, perf_gpus, perf_screen}` |
+| POST | `/api/vms/{uuid}/devices` · `/devices/remove` | Assign or remove `{type: pci, address}` / `{type: usb, vendor_id, product_id}` (`force` to confirm) |
+| GET | `/api/resources` | Resource engine and performance mode status |
+| GET | `/api/host/devices` · `/api/displays` | PCI/USB devices · desktop screens |
+| GET · POST | `/api/sessions` · `/{uuid}/activate` · `/home` · `/{uuid}/close` · PATCH `/{uuid}` | Sessions |
+| GET · POST | `/api/media` · `/api/media/catalog` · `/api/media/downloads` (`/clear`, `/{id}/cancel`) | ISOs, catalog and downloads |
+| GET · POST | `/api/media/usb` · `/usb/import` · `/usb/eject` · `/api/media/delete` | ISOs from USB, delete |
+| GET · POST | `/api/system` · `/disks` · `/install` · `/power` · `/battery` | System, installer, power, battery |
+| GET · POST | `/api/network` · `/network/wifi/{networks,scan,connect,disconnect,forget,power}` | Network and Wi-Fi |
 
-**Seguridad.** makid rechaza:
-- peticiones con un `Host` que no sea local (protege frente a *DNS rebinding*);
-- WebSockets con un `Origin` distinto (protege frente al secuestro de la consola);
-- cambios sin `X-Maki-Request` (protege frente a CSRF).
+**Security.** makid rejects:
+- requests with a non-local `Host` (protects against *DNS rebinding*);
+- WebSockets with a different `Origin` (protects against console hijacking);
+- changes without `X-Maki-Request` (protects against CSRF).
 
-Las contraseñas (root del instalador, Wi-Fi) se pasan por la entrada estándar o por D-Bus,
-nunca en la línea de órdenes.
+Passwords (installer root password, Wi-Fi) are passed through standard input or D-Bus, never
+on the command line.
 
-## Limitaciones conocidas
+## Known limitations
 
-- **Nunca se ha arrancado en hardware real:** solo en VMs.
-  - Pendiente de probar: GPU passthrough (no hay equipo de pruebas con IOMMU y dos GPUs),
-    Wi-Fi con tarjetas reales y gráficas NVIDIA (solo driver libre).
-- **Resolución:** la VM arranca a la resolución de la ventana si su pantalla está abierta
-  mientras arranca. Al redimensionar en caliente:
-  - en invitados Linux con `virtio-gpu`, el cambio llega con un paso de retraso (limitación
-    del kernel invitado);
-  - en Windows hace falta el driver virtio-win.
-  - La solución completa (agente SPICE) está pendiente.
-- **«Todas las pantallas»** sin GPU propia se presenta a la VM como un único monitor grande.
-- **Modo live:** todo vive en RAM, incluidas las ISOs descargadas y los discos de las VMs.
-- Las consolas de texto usan teclado estadounidense; el escritorio, el configurado.
+- **Never booted on real hardware yet:** only in VMs.
+  - Still to test: GPU passthrough (no test machine with IOMMU and two GPUs), Wi-Fi with real
+    cards and NVIDIA graphics (free driver only).
+- **Resolution:** the VM boots at the window's resolution if its display is open while it
+  boots. When resizing live:
+  - in Linux guests with `virtio-gpu`, the change lags one step behind (a guest kernel
+    limitation);
+  - Windows needs the virtio-win driver.
+  - The complete fix (SPICE agent) is pending.
+- **"All screens"** without a dedicated GPU is presented to the VM as one large monitor.
+- **Live mode:** everything lives in RAM, including downloaded ISOs and VM disks.
+- The user interface is in Spanish only for now.
+- Text consoles use a US keyboard layout; the desktop uses the configured one.
 
-## Licencia
+## License
 
-Pendiente de elegir. Los metadatos de los paquetes (`makid/Cargo.toml`,
-`os/aports/makios/APKBUILD`) declaran provisionalmente `GPL-3.0-or-later`.
+Not chosen yet. The package metadata (`makid/Cargo.toml`, `os/aports/makios/APKBUILD`)
+provisionally declares `GPL-3.0-or-later`.
