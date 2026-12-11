@@ -1,6 +1,6 @@
 # Maintainer: MakiOS Project <dev@makios.invalid>
 pkgname=makios
-pkgver=0.6.2
+pkgver=0.6.3
 pkgrel=0
 pkgdesc="MakiOS: escritorio centrado en la virtualización (makid, interfaz y shell)"
 url="https://makios.dev"

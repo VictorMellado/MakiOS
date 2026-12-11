@@ -50,6 +50,8 @@ export interface ResourcePolicy {
   perf_screen: string | null;
   /** Present the VM as a physical PC (always on in performance mode). */
   hide_vm: boolean;
+  /** Performance mode: invariant TSC (hides KVM on Linux; cannot be saved to disk). */
+  perf_native_tsc: boolean;
 }
 
 export interface PerfRecord {
@@ -173,6 +175,19 @@ export interface SystemDisk {
   model: string;
   removable: boolean;
   in_use: boolean;
+  partitions: SystemPartition[];
+}
+
+export interface SystemPartition {
+  path: string;
+  name: string;
+  size_bytes: number;
+  /** Filesystem (ntfs, ext4, vfat…), empty if unknown. */
+  fs_type: string;
+  label: string;
+  /** EFI system partition (holds the bootloaders). */
+  esp: boolean;
+  mounted: boolean;
 }
 
 export interface BatteryStatus {

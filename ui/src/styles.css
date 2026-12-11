@@ -41,6 +41,8 @@ code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; 
 .brand:hover img { transform: rotate(-6deg) scale(1.08); }
 .brand em { font-style: normal; color: #f57622; }
 .menu-brand { display: flex; align-items: center; gap: 8px; }
+.part-group { display: grid; gap: 6px; }
+.part-group + .part-group { margin-top: 8px; }
 .install-logo { display: block; width: 180px; height: auto; margin: 4px auto 12px; }
 .host { display: flex; align-items: center; gap: 18px; }
 .host-meter { display: flex; align-items: center; gap: 8px; min-width: 150px; }

@@ -54,6 +54,10 @@ pub struct ResourcePolicy {
     /// in performance mode.
     #[serde(default)]
     pub hide_vm: bool,
+    /// Performance mode: expose the invariant TSC and hide KVM from every guest.
+    /// The VM then cannot be saved to disk (see `stealth.rs`).
+    #[serde(default)]
+    pub perf_native_tsc: bool,
 }
 
 impl ResourcePolicy {
@@ -68,10 +72,11 @@ impl ResourcePolicy {
         let gpus: String =
             self.perf_gpus.iter().map(|g| format!("<gpu address='{}'/>", crate::xml::escape(g))).collect();
         format!(
-            "<resources profile='{profile}' dedicated-cpus='{}' performance='{}' hide-vm='{}'{min}{screen}>{gpus}</resources>",
+            "<resources profile='{profile}' dedicated-cpus='{}' performance='{}' hide-vm='{}' native-tsc='{}'{min}{screen}>{gpus}</resources>",
             yes_no(self.dedicated_cpus),
             yes_no(self.performance),
-            yes_no(self.hide_vm)
+            yes_no(self.hide_vm),
+            yes_no(self.perf_native_tsc)
         )
     }
 
@@ -92,6 +97,7 @@ impl ResourcePolicy {
                 .collect(),
             perf_screen: e.attribute("screen").filter(|s| !s.is_empty()).map(str::to_string),
             hide_vm: attr("hide-vm") == "yes",
+            perf_native_tsc: attr("native-tsc") == "yes",
         }
     }
 }
@@ -341,6 +347,7 @@ mod tests {
             perf_gpus: vec!["0000:01:00.0".into(), "0000:02:00.0".into()],
             perf_screen: Some("HDMI-A-1".into()),
             hide_vm: true,
+            perf_native_tsc: true,
         };
         assert_eq!(ResourcePolicy::from_xml(&p.to_xml()), p);
         assert_eq!(ResourcePolicy::from_xml("<garbage"), ResourcePolicy::default());

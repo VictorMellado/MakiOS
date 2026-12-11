@@ -1,48 +1,129 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Instalador de MakiOS: copia el sistema live al disco indicado.
+# Instalador de MakiOS: copia el sistema live al disco o a la partición indicados.
 #
-#   install DISCO [NOMBRE_EQUIPO]      (contraseña de root por la entrada estándar)
+#   install DISCO [NOMBRE_EQUIPO]                     ¡BORRA el disco entero!
+#   install --partition PARTICION ESP [NOMBRE_EQUIPO] BORRA solo esa partición (UEFI)
 #
-# Lo lanza makid desde el escritorio. ¡BORRA el disco por completo!
-# Se basa en setup-disk de Alpine (modo "sys"), que copia la configuración del
-# live (servicios, usuario maki, red...) e instala los paquetes desde la ISO.
+# La contraseña de root llega por la entrada estándar. Lo lanza makid desde el
+# escritorio. Se basa en setup-disk de Alpine (modo "sys"), que copia la
+# configuración del live (servicios, usuario maki, red...) e instala los
+# paquetes desde la ISO.
+#
+# En una partición (p. ej. junto a Windows) se reutiliza la partición EFI del
+# disco: GRUB va a EFI/alpine sin tocar los archivos de los demás sistemas, se
+# crea la entrada «MakiOS» en el firmware y, si hay un Windows, se añade al menú.
 set -eu
 
-DISK=${1:?uso: install DISCO [NOMBRE_EQUIPO]}
-HOST=${2:-makios}
 TARGET=/mnt/makios-target
 
 step() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
+PART="" ESP=""
+if [ "${1:-}" = "--partition" ]; then
+    PART=${2:?uso: install --partition PARTICION ESP [NOMBRE_EQUIPO]}
+    ESP=${3:?falta la partición EFI}
+    HOST=${4:-makios}
+    DISK=""
+else
+    DISK=${1:?uso: install DISCO [NOMBRE_EQUIPO]}
+    HOST=${2:-makios}
+fi
+
 IFS= read -r ROOTPW || true
 [ -n "$ROOTPW" ] || die "falta la contraseña de root"
-[ -b "$DISK" ] || die "$DISK no es un dispositivo de bloques"
-grep -q "^$DISK" /proc/mounts && die "$DISK tiene particiones montadas"
 
-step "Preparando la instalación en $DISK ($HOST)"
-echo "$HOST" > /etc/hostname
-hostname "$HOST"
-# Herramientas de particionado y arranque (vienen en la ISO).
-apk add --quiet sfdisk e2fsprogs dosfstools
+if [ -n "$PART" ]; then
+    [ -d /sys/firmware/efi ] || die "instalar en una partición requiere arrancar en modo UEFI"
+    [ -b "$PART" ] || die "$PART no es un dispositivo de bloques"
+    [ -b "$ESP" ] || die "$ESP no es un dispositivo de bloques"
+    grep -q "^$PART " /proc/mounts && die "$PART está montada"
+    grep -q "^$ESP " /proc/mounts && die "$ESP está montada"
+    PNAME=$(basename "$PART") ENAME=$(basename "$ESP")
+    ESP_DISK=/dev/$(basename "$(readlink -f /sys/class/block/"$ENAME"/..)")
+    ESP_NUM=$(cat /sys/class/block/"$ENAME"/partition)
 
-step "Particionando, copiando el sistema e instalando el cargador de arranque"
-# -m sys: instalación clásica en disco · -s 0: sin swap · -v: detallado
-# IOMMU activado para poder pasar GPUs/PCI a las VMs (AMD lo trae activo por defecto).
-ERASE_DISKS="$DISK" KERNELOPTS="quiet intel_iommu=on iommu=pt" setup-disk -v -m sys -s 0 "$DISK"
+    step "Preparando la instalación en $PART ($HOST)"
+    echo "$HOST" > /etc/hostname
+    hostname "$HOST"
+    apk add --quiet e2fsprogs dosfstools grub grub-efi efibootmgr
 
-step "Ajustes finales"
-# La raíz es la última partición del disco.
-base=$(basename "$DISK")
-root=""
-for p in /sys/block/"$base"/"$base"*; do
-    [ -e "$p/partition" ] && root="/dev/$(basename "$p")"
-done
-[ -n "$root" ] || die "no se encontró la partición raíz"
-mkdir -p "$TARGET"
-mount "$root" "$TARGET"
-trap 'umount "$TARGET" 2>/dev/null || true' EXIT
+    step "Formateando $PNAME (ext4)"
+    mkfs.ext4 -F -q -L MakiOS "$PART"
+    mkdir -p "$TARGET"
+    mount -t ext4 "$PART" "$TARGET"
+    mkdir -p "$TARGET"/boot/efi
+    mount -t vfat "$ESP" "$TARGET"/boot/efi
+    trap 'umount -R "$TARGET" 2>/dev/null || umount "$TARGET"/boot/efi "$TARGET" 2>/dev/null || true' EXIT
+
+    # setup-disk copia GRUB también a la ruta de arranque por defecto
+    # (EFI/BOOT/BOOTX64.EFI), que puede ser la de otro sistema: se conserva.
+    FALLBACK="$TARGET"/boot/efi/EFI/BOOT/BOOTX64.EFI
+    [ -f "$FALLBACK" ] || FALLBACK=$(find "$TARGET"/boot/efi -ipath '*/efi/boot/bootx64.efi' 2>/dev/null | head -n1)
+    KEEP=/tmp/makios-bootx64.efi
+    rm -f "$KEEP"
+    [ -n "$FALLBACK" ] && [ -f "$FALLBACK" ] && cp "$FALLBACK" "$KEEP"
+
+    step "Copiando el sistema e instalando el cargador de arranque"
+    KERNELOPTS="quiet intel_iommu=on iommu=pt" setup-disk -v -m sys "$TARGET"
+
+    [ -f "$KEEP" ] && cp "$KEEP" "$FALLBACK" && echo "Ruta de arranque por defecto restaurada"
+
+    step "Menú de arranque"
+    if [ -f "$TARGET"/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi ]; then
+        cat > "$TARGET"/etc/grub.d/40_custom <<'GRUB'
+#!/bin/sh
+exec tail -n +3 $0
+menuentry "Windows" {
+    insmod part_gpt
+    insmod fat
+    insmod chain
+    search --no-floppy --file --set=root /EFI/Microsoft/Boot/bootmgfw.efi
+    chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+GRUB
+        chmod +x "$TARGET"/etc/grub.d/40_custom
+        sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/' "$TARGET"/etc/default/grub
+        grep -q '^GRUB_TIMEOUT=' "$TARGET"/etc/default/grub || echo GRUB_TIMEOUT=5 >> "$TARGET"/etc/default/grub
+        echo "Windows añadido al menú de arranque"
+    fi
+    for fs in dev proc sys; do mount --bind /$fs "$TARGET"/$fs; done
+    chroot "$TARGET" grub-mkconfig -o /boot/grub/grub.cfg
+    for fs in sys proc dev; do umount "$TARGET"/$fs; done
+
+    # Entrada propia en el firmware (setup-disk no toca la NVRAM): queda la primera.
+    mountpoint -q /sys/firmware/efi/efivars || mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
+    efibootmgr -q -c -d "$ESP_DISK" -p "$ESP_NUM" -L MakiOS -l '\EFI\alpine\grubx64.efi' \
+        || echo "AVISO: no se pudo crear la entrada de arranque; elige «alpine» en el menú de arranque del equipo" >&2
+fi
+if [ -z "$PART" ]; then
+    [ -b "$DISK" ] || die "$DISK no es un dispositivo de bloques"
+    grep -q "^$DISK" /proc/mounts && die "$DISK tiene particiones montadas"
+
+    step "Preparando la instalación en $DISK ($HOST)"
+    echo "$HOST" > /etc/hostname
+    hostname "$HOST"
+    # Herramientas de particionado y arranque (vienen en la ISO).
+    apk add --quiet sfdisk e2fsprogs dosfstools
+
+    step "Particionando, copiando el sistema e instalando el cargador de arranque"
+    # -m sys: instalación clásica en disco · -s 0: sin swap · -v: detallado
+    # IOMMU activado para poder pasar GPUs/PCI a las VMs (AMD lo trae activo por defecto).
+    ERASE_DISKS="$DISK" KERNELOPTS="quiet intel_iommu=on iommu=pt" setup-disk -v -m sys -s 0 "$DISK"
+
+    step "Ajustes finales"
+    # La raíz es la última partición del disco.
+    base=$(basename "$DISK")
+    root=""
+    for p in /sys/block/"$base"/"$base"*; do
+        [ -e "$p/partition" ] && root="/dev/$(basename "$p")"
+    done
+    [ -n "$root" ] || die "no se encontró la partición raíz"
+    mkdir -p "$TARGET"
+    mount "$root" "$TARGET"
+    trap 'umount "$TARGET" 2>/dev/null || true' EXIT
+fi
 
 # Contraseña de root (por stdin: nunca en la línea de órdenes).
 printf 'root:%s\n' "$ROOTPW" | chroot "$TARGET" chpasswd
@@ -54,4 +135,4 @@ https://dl-cdn.alpinelinux.org/alpine/edge/community
 EOF
 
 sync
-step "MakiOS se ha instalado en $DISK. Retira el medio de instalación y reinicia."
+step "MakiOS se ha instalado en ${PART:-$DISK}. Retira el medio de instalación y reinicia."

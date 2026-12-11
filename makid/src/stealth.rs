@@ -12,11 +12,13 @@
 //! - no virtio RNG device;
 //! - Windows: KVM signature hidden and a neutral Hyper-V vendor id. Windows does
 //!   not use KVM's paravirtual features, and the Hyper-V ones stay on.
-//! - Performance mode, every guest: KVM signature hidden and the invariant TSC
-//!   exposed (`migratable='off'`). Linux loses kvm-clock but uses the TSC, just
-//!   as fast and trusted thanks to the invariant flag; PV spinlocks, TLB flush
-//!   and steal time only matter when VMs share CPUs, which never happens there.
-//!   Such a VM cannot be saved to disk (QEMU blocks migrating an invariant TSC).
+//! - Performance mode with "native TSC" (optional, `perf_native_tsc`), every
+//!   guest: KVM signature hidden and the invariant TSC exposed
+//!   (`migratable='off'`). Linux loses kvm-clock but uses the TSC, just as fast
+//!   and trusted thanks to the invariant flag; PV spinlocks, TLB flush and steal
+//!   time only matter when VMs share CPUs, which never happens there. Such a VM
+//!   cannot be saved to disk (QEMU blocks migrating an invariant TSC), hence
+//!   optional: without it Linux guests keep the KVM signature.
 //!
 //! Deliberately NOT done because it costs performance:
 //! - Outside performance mode, Linux guests keep the KVM signature: hiding it
@@ -245,8 +247,8 @@ fn strip(doc: &mut String) {
 }
 
 /// Makes the VM definition `doc` look like a physical PC (see module docs).
-/// `performance`: the VM has the machine to itself (see module docs).
-pub fn apply(doc: &str, os: OsFamily, uuid: &str, id: &Identity, performance: bool) -> Result<String, String> {
+/// `native_tsc`: performance mode with the invariant TSC (see module docs).
+pub fn apply(doc: &str, os: OsFamily, uuid: &str, id: &Identity, native_tsc: bool) -> Result<String, String> {
     let mut doc = doc.to_string();
     strip(&mut doc);
     let open_tag = &doc[..doc.find('>').unwrap_or(0)];
@@ -259,16 +261,16 @@ pub fn apply(doc: &str, os: OsFamily, uuid: &str, id: &Identity, performance: bo
     let p = doc.find("</os>").ok_or("falta </os>")?;
     doc.insert_str(p, "<smbios mode='sysinfo'/>");
 
-    // Hypervisor signatures: Windows always, other guests only in performance
-    // mode (no cost in either case, see module docs).
-    if kvm && performance {
+    // Hypervisor signatures: Windows always, other guests only with the native
+    // TSC in performance mode (no cost in either case, see module docs).
+    if kvm && native_tsc {
         let n = doc.matches("migratable='on'").count();
         if n == 0 && !doc.contains("migratable='off'") {
             return Err("la CPU de la VM no es host-passthrough".into());
         }
         doc = doc.replacen("migratable='on'", "migratable='off'", n);
     }
-    if kvm && (os == OsFamily::Windows || performance) {
+    if kvm && (os == OsFamily::Windows || native_tsc) {
         if let Some(p) = doc.find("</hyperv>") {
             let vendor = format!("<vendor_id state='on' value='{}'/>", xml::escape(&id.cpu_vendor));
             doc.insert_str(p, &vendor);

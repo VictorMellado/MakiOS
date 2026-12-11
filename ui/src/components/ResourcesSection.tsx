@@ -202,6 +202,22 @@ export function ResourcesSection({ vm, host, engine, onChanged }: Props) {
                       : "La VM se mostrará a pantalla completa en las pantallas elegidas."}
               </small>
             </label>
+
+            <label className="check hide-vm">
+              <input
+                type="checkbox"
+                checked={p.perf_native_tsc}
+                disabled={busy || !!perf}
+                onChange={(e) => save({ perf_native_tsc: e.target.checked })}
+              />
+              <span>
+                Reloj nativo del procesador (TSC invariante)
+                <small className="muted">
+                  Oculta también la virtualización en Linux y da a los juegos un reloj más preciso, pero la VM no
+                  se podrá guardar en disco mientras esté en modo rendimiento (solo apagar o dejarla en marcha).
+                </small>
+              </span>
+            </label>
           </>
         )}
       </div>

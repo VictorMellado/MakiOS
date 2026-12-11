@@ -180,6 +180,14 @@ Solución completa: agente en el invitado (SPICE vdagent) → pendiente.
       a cambio, esa VM no se puede guardar en disco (se bloquea con un aviso)
 - [ ] Descartado por rendimiento (hablado): bit *hypervisor* de CPUID, dispositivos virtio
 
+### 0.6.3 — Instalar en una partición y TSC opcional
+- [x] Instalador: disco completo o **una partición** (UEFI). Solo se formatea esa partición; GRUB va a
+      `EFI/alpine` de la partición EFI existente, se conserva `EFI/BOOT/BOOTX64.EFI`, se crea la entrada
+      «MakiOS» en el firmware y Windows aparece en el menú de GRUB. Probado en VM con un arranque dual
+      simulado (archivos de Windows intactos, arranca desde la partición)
+- [x] Modo rendimiento: «Reloj nativo del procesador (TSC invariante)» pasa a ser opcional (desactivado
+      por defecto): sin él la VM se puede guardar en disco y los Linux conservan la firma de KVM
+
 ### Nivel 4 — Escritorio avanzado
 - [ ] Integración de aplicaciones invitadas (modo integrado)
 - [ ] Transiciones animadas entre sesiones

@@ -368,7 +368,7 @@ impl Performance {
         let perf_xml = build_perf_xml(&normal, &sizing).map_err(|e| undo(e.to_string()))?;
         // Performance mode always hides the VM (no performance cost, see stealth.rs).
         let os = xml::parse_domain(&normal).map(|i| i.os).unwrap_or_default();
-        let perf_xml = crate::stealth::apply(&perf_xml, os, uuid, &crate::stealth::Identity::from_host(), true)
+        let perf_xml = crate::stealth::apply(&perf_xml, os, uuid, &crate::stealth::Identity::from_host(), policy.perf_native_tsc)
             .map_err(|e| undo(e))?;
         std::fs::create_dir_all(&self.backup_dir)
             .and_then(|_| std::fs::write(self.backup_path(uuid), &normal))
