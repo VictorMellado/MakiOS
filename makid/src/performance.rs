@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::devices::{Devices, HostDev};
 use crate::error::{ApiError, ApiResult};
 use crate::libvirt::{Action, Libvirt, VmState};
-use crate::xml;
+use crate::xml::{self, element_range, insert_after, replace_element};
 
 const MIB: u64 = 1024;
 
@@ -125,47 +125,6 @@ fn desktop_gpus(keep: Option<&[String]>) {
 }
 
 // ---- XML editing ----------------------------------------------------------
-
-/// Byte range of the first `<tag ...>...</tag>` or `<tag .../>` element.
-fn element_range(doc: &str, tag: &str) -> Option<(usize, usize)> {
-    let open = format!("<{tag}");
-    let mut from = 0;
-    while let Some(pos) = doc[from..].find(&open) {
-        let start = from + pos;
-        let after = doc[start + open.len()..].chars().next()?;
-        if after.is_whitespace() || after == '>' || after == '/' {
-            let gt = start + doc[start..].find('>')?;
-            if doc[..gt].ends_with('/') {
-                return Some((start, gt + 1));
-            }
-            let close = format!("</{tag}>");
-            let end = gt + doc[gt..].find(&close)? + close.len();
-            return Some((start, end));
-        }
-        from = start + open.len();
-    }
-    None
-}
-
-fn replace_element(doc: &mut String, tag: &str, new: &str) -> bool {
-    match element_range(doc, tag) {
-        Some((a, b)) => {
-            doc.replace_range(a..b, new);
-            true
-        }
-        None => false,
-    }
-}
-
-fn insert_after(doc: &mut String, anchor: &str, new: &str) -> bool {
-    match doc.find(anchor) {
-        Some(p) => {
-            doc.insert_str(p + anchor.len(), new);
-            true
-        }
-        None => false,
-    }
-}
 
 /// Turns a VM's normal (inactive) definition into its performance definition.
 pub fn build_perf_xml(normal: &str, s: &PerfSizing) -> ApiResult<String> {
@@ -407,6 +366,10 @@ impl Performance {
             ApiError::Internal(msg)
         };
         let perf_xml = build_perf_xml(&normal, &sizing).map_err(|e| undo(e.to_string()))?;
+        // Performance mode always hides the VM (no performance cost, see stealth.rs).
+        let os = xml::parse_domain(&normal).map(|i| i.os).unwrap_or_default();
+        let perf_xml = crate::stealth::apply(&perf_xml, os, uuid, &crate::stealth::Identity::from_host(), true)
+            .map_err(|e| undo(e))?;
         std::fs::create_dir_all(&self.backup_dir)
             .and_then(|_| std::fs::write(self.backup_path(uuid), &normal))
             .map_err(|e| undo(format!("no se pudo guardar la copia de la configuración: {e}")))?;

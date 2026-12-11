@@ -168,6 +168,18 @@ Solución completa: agente en el invitado (SPICE vdagent) → pendiente.
 - [x] Animación de arranque: `maki-shell` la muestra en cuanto arranca la sesión gráfica, espera a
       makid sin reiniciarla y la interfaz la desvanece al tener datos (`scripts/gen-splash.py`)
 
+### 0.6.2 — Ocultar que es una máquina virtual
+- [x] `stealth.rs`: identidad SMBIOS del anfitrión (BIOS, sistema, placa, chasis) con números de serie
+      propios de cada VM, ids OEM de ACPI reales (ALASKA / A M I), números de serie y modelo de los
+      discos (SATA con el modelo del disco del equipo), MAC de un fabricante real, sin RNG virtio y,
+      en Windows, firma de KVM oculta y vendor id de Hyper-V neutro
+- [x] Opcional en cada VM («Ocultar que es una máquina virtual», próximo arranque, reversible) y siempre
+      activo en modo rendimiento; verificado con libvirt 12.9 / QEMU 11.1 y desde un invitado
+- [x] Modo rendimiento: firma de KVM oculta en todos los invitados y TSC invariante expuesto
+      (`migratable='off'`): Linux usa el TSC como reloj sin perder rendimiento (la VM no comparte CPU);
+      a cambio, esa VM no se puede guardar en disco (se bloquea con un aviso)
+- [ ] Descartado por rendimiento (hablado): bit *hypervisor* de CPUID, dispositivos virtio
+
 ### Nivel 4 — Escritorio avanzado
 - [ ] Integración de aplicaciones invitadas (modo integrado)
 - [ ] Transiciones animadas entre sesiones

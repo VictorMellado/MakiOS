@@ -50,6 +50,10 @@ pub struct ResourcePolicy {
     /// Performance mode: host screen (output name) the VM is shown on; None = all.
     #[serde(default)]
     pub perf_screen: Option<String>,
+    /// Make the VM look like a physical PC (see `stealth.rs`). Always applied
+    /// in performance mode.
+    #[serde(default)]
+    pub hide_vm: bool,
 }
 
 impl ResourcePolicy {
@@ -64,9 +68,10 @@ impl ResourcePolicy {
         let gpus: String =
             self.perf_gpus.iter().map(|g| format!("<gpu address='{}'/>", crate::xml::escape(g))).collect();
         format!(
-            "<resources profile='{profile}' dedicated-cpus='{}' performance='{}'{min}{screen}>{gpus}</resources>",
+            "<resources profile='{profile}' dedicated-cpus='{}' performance='{}' hide-vm='{}'{min}{screen}>{gpus}</resources>",
             yes_no(self.dedicated_cpus),
-            yes_no(self.performance)
+            yes_no(self.performance),
+            yes_no(self.hide_vm)
         )
     }
 
@@ -86,6 +91,7 @@ impl ResourcePolicy {
                 .filter_map(|n| n.attribute("address").map(str::to_string))
                 .collect(),
             perf_screen: e.attribute("screen").filter(|s| !s.is_empty()).map(str::to_string),
+            hide_vm: attr("hide-vm") == "yes",
         }
     }
 }
@@ -334,6 +340,7 @@ mod tests {
             performance: true,
             perf_gpus: vec!["0000:01:00.0".into(), "0000:02:00.0".into()],
             perf_screen: Some("HDMI-A-1".into()),
+            hide_vm: true,
         };
         assert_eq!(ResourcePolicy::from_xml(&p.to_xml()), p);
         assert_eq!(ResourcePolicy::from_xml("<garbage"), ResourcePolicy::default());

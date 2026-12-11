@@ -130,6 +130,9 @@ input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--accent)
 input[aria-invalid="true"] { border-color: var(--danger); }
 input[type="range"] { accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.check.hide-vm { align-items: flex-start; margin-top: 4px; }
+.check.hide-vm input { margin-top: 3px; }
+.check.hide-vm > span { display: grid; gap: 2px; }
 .segmented { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 3px; }
 .segmented button { font: inherit; background: none; border: 0; color: var(--muted); padding: 5px 14px; border-radius: 6px; cursor: pointer; }
 .segmented button.active { background: var(--panel-2); color: var(--text); font-weight: 600; }

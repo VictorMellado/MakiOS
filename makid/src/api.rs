@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::battery::{Battery, BatteryStatus};
 use crate::devices::{Devices, HostDev, HostDevices};
 use crate::engine::{Engine, EngineStatus};
-use crate::error::ApiResult;
+use crate::error::{ApiError, ApiResult};
 use crate::host::{self, CpuSampler};
 use crate::libvirt::{Action, CreateVm, HostInfo, Libvirt, Media, UpdateResources, VmDetail, VmState, VmSummary};
 use crate::media::{CatalogEntry, DownloadRequest, MediaManager, Transfer, UsbIso, CATALOG};
@@ -83,7 +83,23 @@ async fn put_resources(
     Path(uuid): Path<String>,
     Json(policy): Json<ResourcePolicy>,
 ) -> ApiResult<Json<ResourcePolicy>> {
-    let p = blocking(&s, move |s| s.libvirt.set_policy(&uuid, &policy).map(|_| policy)).await?;
+    let p = blocking(&s, move |s| {
+        let before = s.libvirt.policy(&uuid)?;
+        if before.hide_vm != policy.hide_vm {
+            // In performance mode the definition is temporary (restored on stop).
+            if s.performance.active().is_some_and(|r| r.uuid == uuid) {
+                return Err(ApiError::Conflict(
+                    "la VM está en modo rendimiento: cambia «Ocultar que es una VM» cuando se apague".into(),
+                ));
+            }
+        }
+        s.libvirt.set_policy(&uuid, &policy)?;
+        if before.hide_vm != policy.hide_vm {
+            s.libvirt.set_hidden(&uuid, policy.hide_vm)?;
+        }
+        Ok(policy)
+    })
+    .await?;
     s.engine.kick();
     Ok(Json(p))
 }

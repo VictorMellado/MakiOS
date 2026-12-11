@@ -412,7 +412,14 @@ impl Libvirt {
             Action::Reset => dom.reset()?,
             Action::Pause => dom.suspend()?,
             Action::Resume => dom.resume()?,
-            Action::Save => dom.managed_save(0)?,
+            Action::Save => {
+                if crate::stealth::blocks_save(&dom.xml_desc(0)?) {
+                    return Err(ApiError::Conflict(
+                        "una VM en modo rendimiento no se puede guardar en disco: apágala o déjala en marcha".into(),
+                    ));
+                }
+                dom.managed_save(0)?
+            }
         }
         tracing::info!("acción {action:?} sobre {uuid}");
         Ok(())
@@ -533,6 +540,23 @@ impl Libvirt {
     pub fn inactive_xml(&self, uuid: &str) -> ApiResult<String> {
         let conn = self.conn()?;
         Ok(self.domain(&conn, uuid)?.xml_desc(sys::VIR_DOMAIN_XML_INACTIVE as _)?)
+    }
+
+    /// Applies or removes "hide the VM" on the persistent definition (next boot).
+    pub fn set_hidden(&self, uuid: &str, hide: bool) -> ApiResult<()> {
+        let current = self.inactive_xml(uuid)?;
+        let os = xml::parse_domain(&current).map(|i| i.os).unwrap_or_default();
+        let new = if hide {
+            crate::stealth::apply(&current, os, uuid, &crate::stealth::Identity::from_host(), false)
+        } else {
+            crate::stealth::remove(&current)
+        }
+        .map_err(ApiError::Internal)?;
+        if new != current {
+            self.define_xml(&new)?;
+            tracing::info!("VM {uuid}: {}", if hide { "oculta como PC físico" } else { "deja de ocultarse" });
+        }
+        Ok(())
     }
 
     /// (Re)defines a VM from XML.

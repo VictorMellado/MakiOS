@@ -48,6 +48,8 @@ export interface ResourcePolicy {
   perf_gpus: string[];
   /** Performance mode: host screen it is shown on; null = all. */
   perf_screen: string | null;
+  /** Present the VM as a physical PC (always on in performance mode). */
+  hide_vm: boolean;
 }
 
 export interface PerfRecord {

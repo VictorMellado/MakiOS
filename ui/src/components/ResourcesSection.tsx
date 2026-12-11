@@ -206,6 +206,24 @@ export function ResourcesSection({ vm, host, engine, onChanged }: Props) {
         )}
       </div>
 
+      <label className="check hide-vm">
+        <input
+          type="checkbox"
+          checked={p.hide_vm || p.performance}
+          disabled={busy || p.performance || !!perf}
+          onChange={(e) => save({ hide_vm: e.target.checked })}
+        />
+        <span>
+          Ocultar que es una máquina virtual
+          <small className="muted">
+            {p.performance
+              ? "Siempre activo en modo rendimiento."
+              : "Para aplicaciones y juegos que no funcionan en VMs: la VM se presenta como un PC físico (BIOS, placa, discos y red del equipo). No reduce el rendimiento."}
+            {!p.performance && running && " Se aplica en el próximo arranque."}
+          </small>
+        </span>
+      </label>
+
       {perf && (
         <div className="live-state perf-live">
           <b>⚡ En modo rendimiento</b>

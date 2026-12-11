@@ -194,6 +194,50 @@ pub fn render_domain(spec: &DomainSpec) -> String {
     )
 }
 
+// ---- text-level XML editing ------------------------------------------------
+// libvirt XML is edited as text so everything we do not touch is kept verbatim.
+
+/// Byte range of the first `<tag ...>...</tag>` or `<tag .../>` element.
+pub fn element_range(doc: &str, tag: &str) -> Option<(usize, usize)> {
+    let open = format!("<{tag}");
+    let mut from = 0;
+    while let Some(pos) = doc[from..].find(&open) {
+        let start = from + pos;
+        let after = doc[start + open.len()..].chars().next()?;
+        if after.is_whitespace() || after == '>' || after == '/' {
+            let gt = start + doc[start..].find('>')?;
+            if doc[..gt].ends_with('/') {
+                return Some((start, gt + 1));
+            }
+            let close = format!("</{tag}>");
+            let end = gt + doc[gt..].find(&close)? + close.len();
+            return Some((start, end));
+        }
+        from = start + open.len();
+    }
+    None
+}
+
+pub fn replace_element(doc: &mut String, tag: &str, new: &str) -> bool {
+    match element_range(doc, tag) {
+        Some((a, b)) => {
+            doc.replace_range(a..b, new);
+            true
+        }
+        None => false,
+    }
+}
+
+pub fn insert_after(doc: &mut String, anchor: &str, new: &str) -> bool {
+    match doc.find(anchor) {
+        Some(p) => {
+            doc.insert_str(p + anchor.len(), new);
+            true
+        }
+        None => false,
+    }
+}
+
 /// Facts extracted from an existing domain's XML.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct DomainXmlInfo {

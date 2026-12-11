@@ -9,7 +9,7 @@ instant switching between them and a **performance mode** that hands one VM the 
 machine (every core, almost all the RAM and a dedicated GPU) to get as close to native
 performance as possible.
 
-> Status: **version 0.6.1, in development.** Levels 1 to 3 of the plan are complete and tested
+> Status: **version 0.6.2, in development.** Levels 1 to 3 of the plan are complete and tested
 > in virtual machines; validation on real hardware is pending. Detailed plan and status in
 > [`docs/PLAN.md`](docs/PLAN.md); performance evaluation in
 > [`docs/EVALUACION.md`](docs/EVALUACION.md) (both in Spanish).
@@ -30,6 +30,12 @@ performance as possible.
   free RAM and the GPUs you choose (VFIO). The other VMs are saved to disk and come back when
   it shuts down; with its own GPU, keyboard and mouse go to the VM (**Left Ctrl + Right Ctrl**
   toggles them). It can take one specific screen or all of them.
+- **Hide the VM:** for applications and games that refuse to run in a VM, the guest can be
+  presented as a physical PC: the host's SMBIOS identity (BIOS, system, board, chassis) with
+  per-VM serial numbers, real ACPI OEM ids, disk serials and models, a real vendor's MAC and,
+  on Windows, a hidden KVM signature. In performance mode the KVM signature is hidden for
+  every guest and the invariant TSC is exposed (such a VM cannot be saved to disk). Optional per VM, always on in performance mode, and
+  only measures with no performance cost (see limitations).
 - **Host devices:** GPUs and other PCI devices (IOMMU groups) and USB devices can be assigned
   to a VM, with safeguards (the GPU MakiOS is using, keyboards and mice).
 - **ISO images:** a catalog of distributions that always downloads the latest release (Ubuntu,
@@ -46,7 +52,7 @@ performance as possible.
 1. Download or build the ISO (`scripts/build-iso.sh`, see below) and write it to a USB drive.
    **The whole USB drive is erased.**
    ```sh
-   sudo dd if=out/iso/makios-0.6.1-x86_64.iso of=/dev/sdX bs=4M conv=fsync status=progress
+   sudo dd if=out/iso/makios-0.6.2-x86_64.iso of=/dev/sdX bs=4M conv=fsync status=progress
    ```
 2. In the computer's BIOS/UEFI: enable virtualization (**Intel VT-x / AMD-V**) and, to give
    GPUs to VMs, the **IOMMU** (Intel VT-d / AMD-Vi). Disable the computer's Secure Boot:
@@ -179,7 +185,7 @@ Listens on `127.0.0.1:7878` only. Requests that change anything carry the
 | POST | `/api/vms/{uuid}/actions/{start\|shutdown\|destroy\|reboot\|reset\|pause\|resume\|save}` | Lifecycle |
 | GET (WebSocket) | `/api/vms/{uuid}/console` | VNC display |
 | POST | `/api/vms/{uuid}/media` | Insert `{iso_path}` or eject `{iso_path: null}` the ISO |
-| GET · PUT | `/api/vms/{uuid}/resources` | Policy: `{profile, dedicated_cpus, min_memory_mib, performance, perf_gpus, perf_screen}` |
+| GET · PUT | `/api/vms/{uuid}/resources` | Policy: `{profile, dedicated_cpus, min_memory_mib, performance, perf_gpus, perf_screen, hide_vm}` |
 | POST | `/api/vms/{uuid}/devices` · `/devices/remove` | Assign or remove `{type: pci, address}` / `{type: usb, vendor_id, product_id}` (`force` to confirm) |
 | GET | `/api/resources` | Resource engine and performance mode status |
 | GET | `/api/host/devices` · `/api/displays` | PCI/USB devices · desktop screens |
@@ -208,6 +214,11 @@ on the command line.
     limitation);
   - Windows needs the virtio-win driver.
   - The complete fix (SPICE agent) is pending.
+- **Hiding the VM is not complete**, on purpose. What would cost performance is left visible:
+  the CPUID *hypervisor* bit (without it Windows turns off its Hyper-V optimizations), the KVM
+  signature on Linux guests outside performance mode (it disables kvm-clock and paravirtual
+  spinlocks/TLB flush, which matter when VMs share the CPUs), and the virtio devices (disk, network, GPU). Timing-based checks and the ACPI creator id (`BXPC`)
+  cannot be hidden either.
 - **"All screens"** without a dedicated GPU is presented to the VM as one large monitor.
 - **Live mode:** everything lives in RAM, including downloaded ISOs and VM disks.
 - The user interface is in Spanish only for now.

@@ -20,6 +20,7 @@ mod performance;
 mod resources;
 mod security;
 mod sessions;
+mod stealth;
 mod system;
 mod xml;
 
