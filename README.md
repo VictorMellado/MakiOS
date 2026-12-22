@@ -2,6 +2,8 @@
 
 # MakiOS
 
+**Website:** <https://victormellado.github.io/MakiOS/> (in Spanish)
+
 **MakiOS** is a desktop operating system based on **Alpine Linux** and built around
 virtualization. Instead of a conventional desktop with a virtual machine app, the desktop
 *is* your systems: Windows, Linux or others, each in its own VM (KVM/QEMU + libvirt), with
@@ -144,6 +146,7 @@ only use it on your development machine. Inside the container there are no CPU p
 | `os/` | Distribution: Alpine package (`aports/makios`), OpenRC services, graphical session, installer and ISO profile (`iso/`) |
 | `alpine/` | Docker images: `dev` (musl builds) and `runtime` ("MakiOS in a container") |
 | `scripts/` | `run-container.sh`, `build-iso.sh`, `dev-cargo.sh`, `eval-resources.sh`, `vmtype.py`, `gen-splash.py` (regenerates the boot animation from `ui/public/makios-logo.svg`) |
+| `website/` | Project website, published on GitHub Pages by `.github/workflows/website.yml` on every push to `main` |
 | `docs/` | Plan by levels, status and evaluation (in Spanish) |
 
 ## Building the ISO

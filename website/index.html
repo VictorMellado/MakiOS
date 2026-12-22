@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MakiOS: todos tus sistemas en un solo escritorio</title>
+<meta name="description" content="MakiOS es un sistema operativo libre basado en Alpine Linux en el que el escritorio son tus sistemas: Windows, Linux u otros, cada uno en su máquina virtual.">
+<meta name="theme-color" content="#34170b">
+<link rel="canonical" href="https://victormellado.github.io/MakiOS/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:title" content="MakiOS">
+<meta property="og:description" content="Todos tus sistemas en un solo escritorio. Libre, basado en Alpine Linux y KVM.">
+<meta property="og:url" content="https://victormellado.github.io/MakiOS/">
+<meta property="og:image" content="https://victormellado.github.io/MakiOS/img/portada.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/maki.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<header class="top">
+  <nav class="band nav" aria-label="Principal">
+    <a class="brand" href="#inicio"><img src="img/maki.svg" alt="" width="44" height="44">MakiOS</a>
+    <div class="links">
+      <a href="#cambiar">Cómo funciona</a>
+      <a href="#rendimiento">Rendimiento</a>
+      <a href="#probar">Probarlo</a>
+      <a href="#estado">Estado</a>
+    </div>
+    <a class="gh" href="https://github.com/VictorMellado/MakiOS">GitHub</a>
+  </nav>
+  <div class="band hero" id="inicio">
+    <div class="pitch">
+      <h1>Todos tus sistemas en un solo escritorio</h1>
+      <p>MakiOS es un sistema operativo libre en el que Windows, Linux y los demás conviven en el mismo equipo. Cada uno corre en su máquina virtual y pasas de uno a otro con un atajo de teclado.</p>
+      <p class="cta"><a class="btn" href="#probar">Probar MakiOS</a><a class="btn alt" href="https://github.com/VictorMellado/MakiOS">Ver el código</a></p>
+      <p class="fine">Versión 0.6.3, en desarrollo. Licencia GPL-3.0 o posterior.</p>
+    </div>
+    <div class="stage">
+      <img class="maki" src="img/maki.svg" alt="Maki, la cobaya de MakiOS" width="900" height="900">
+      <img class="shot" src="img/selector.webp" alt="Pantalla de inicio de MakiOS con cuatro sistemas: Windows 11, Ubuntu, Fedora y Debian" width="1920" height="1140">
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+<section class="band split" id="cambiar">
+  <div>
+    <h2>Cambia de sistema sin reiniciar</h2>
+    <p>Mantén <kbd>Ctrl</kbd> <kbd>Alt</kbd>, pulsa <kbd>Espacio</kbd> y suelta sobre el sistema que quieras. Puede abrirse en una ventana o a pantalla completa.</p>
+    <p>Para cada sistema decides qué ocurre cuando te vas a otro:</p>
+    <dl class="rows">
+      <div><dt>Seguir</dt><dd>Continúa trabajando en segundo plano.</dd></div>
+      <div><dt>Pausar</dt><dd>Se congela y deja de gastar CPU.</dd></div>
+      <div><dt>Guardar</dt><dd>Pasa a disco, libera CPU y RAM, y al volver sigue donde estaba.</dd></div>
+    </dl>
+  </div>
+  <img class="shot" src="img/cambio.webp" alt="Selector rápido de MakiOS sobre el escritorio, con Windows 11 seleccionado" width="1920" height="1140" loading="lazy">
+</section>
+
+<section class="orange" id="rendimiento">
+  <div class="band">
+    <div class="split">
+      <div>
+        <h2>Modo rendimiento: el equipo entero para un sistema</h2>
+        <p>Al arrancar, ese sistema recibe todos los núcleos, casi toda la RAM libre y las tarjetas gráficas que elijas. Los demás se guardan en disco y vuelven cuando lo apagas.</p>
+        <p>Con una gráfica propia, el teclado y el ratón pasan a ese sistema. <kbd>Ctrl</kbd> izquierdo y <kbd>Ctrl</kbd> derecho a la vez los alternan con MakiOS.</p>
+      </div>
+      <img class="shot" src="img/rendimiento.webp" alt="Ajustes del modo rendimiento, con la elección de tarjetas gráficas y pantallas" width="1920" height="1140" loading="lazy">
+    </div>
+    <figure class="bars">
+      <figcaption>CPU que recibe una máquina virtual en un equipo de 6 núcleos</figcaption>
+      <div class="bar"><span>Compartiendo con otra</span><div><i style="width:46.3%"></i></div><b>2,78 núcleos</b></div>
+      <div class="bar full"><span>En modo rendimiento</span><div><i style="width:90%"></i></div><b>5,40 núcleos</b></div>
+      <p class="fine">Medido durante 20 segundos con dos máquinas Alpine a plena carga, con MakiOS en un contenedor. <a href="https://github.com/VictorMellado/MakiOS/blob/main/docs/EVALUACION.md">Método y resultados completos</a></p>
+    </figure>
+  </div>
+</section>
+
+<section class="band split flip">
+  <img class="shot" src="img/isos.webp" alt="Catálogo de imágenes ISO de MakiOS con una descarga de Fedora en curso" width="1920" height="1140" loading="lazy">
+  <div>
+    <h2>Instala otro sistema desde el propio escritorio</h2>
+    <p>El catálogo busca y descarga la última versión de Ubuntu, Fedora, Linux Mint, Debian, Arch o Alpine. También puedes usar cualquier enlace o importar una ISO desde un USB.</p>
+    <p>Para Windows 11 hay UEFI, Secure Boot y TPM 2.0 virtuales. Su ISO la consigues tú en la web de Microsoft, que no ofrece un enlace directo estable.</p>
+  </div>
+</section>
+
+<section class="band more">
+  <h2>Lo que incluye</h2>
+  <dl class="cols">
+    <div><dt>Recursos fijos o dinámicos</dt><dd>Reserva CPU y RAM para un sistema, o deja que la memoria siga su uso real y que el sistema activo reciba más CPU.</dd></div>
+    <div><dt>Tus dispositivos, donde los necesites</dt><dd>Asigna tarjetas gráficas, otros dispositivos PCI y USB a un sistema. MakiOS pide confirmación con la gráfica que está usando, el teclado y el ratón.</dd></div>
+    <div><dt>Presentarse como un PC físico</dt><dd>Para programas que se niegan a funcionar en una máquina virtual. La ocultación no es completa: se deja visible lo que restaría rendimiento.</dd></div>
+    <div><dt>Instalador gráfico</dt><dd>Usa un disco completo o, en equipos UEFI, una sola partición junto a Windows u otros sistemas.</dd></div>
+    <div><dt>Red y batería</dt><dd>Wi-Fi, red por cable automática e indicador de batería para portátiles.</dd></div>
+    <div><dt>Servicio solo local</dt><dd>La API que controla las máquinas escucha únicamente en el propio equipo y rechaza las peticiones de otros orígenes.</dd></div>
+  </dl>
+</section>
+
+<section class="sand" id="probar">
+  <div class="band">
+    <h2>Pruébalo</h2>
+    <p class="lead">Todavía no hay una ISO publicada para descargar, así que se genera a partir del código. Necesitas Docker y unos 15 a 20 minutos la primera vez.</p>
+    <div class="ways">
+      <article>
+        <h3>En un equipo, con un USB</h3>
+        <ol>
+          <li><p>Descarga el código y genera la ISO.</p>
+<pre tabindex="0"><code>git clone https://github.com/VictorMellado/MakiOS.git
+cd MakiOS
+scripts/build-iso.sh</code></pre></li>
+          <li><p>Grábala en un USB, cambiando <code>/dev/sdX</code> por el tuyo. <strong>Se borra todo el USB.</strong></p>
+<pre tabindex="0"><code>sudo dd if=out/iso/makios-0.6.3-x86_64.iso \
+  of=/dev/sdX bs=4M conv=fsync status=progress</code></pre></li>
+          <li><p>En la BIOS/UEFI, activa Intel VT-x o AMD-V y desactiva Secure Boot. Para ceder tarjetas gráficas, activa también VT-d o AMD-Vi.</p></li>
+          <li><p>Arranca desde el USB. El modo live funciona en la RAM y no guarda nada al apagar. Si te convence, pulsa «Instalar en disco».</p></li>
+        </ol>
+      </article>
+      <article>
+        <h3>En un contenedor, sin instalar nada</h3>
+        <p>Pensado para desarrollo, en un Linux con Docker y <code>/dev/kvm</code>. Desde la carpeta del código:</p>
+<pre tabindex="0"><code>scripts/run-container.sh</code></pre>
+        <p>Después abre <code>http://localhost:7878</code>. El contenedor se ejecuta con privilegios, así que úsalo solo en tu equipo de desarrollo.</p>
+        <h3>Atajos de teclado</h3>
+        <dl class="keys">
+          <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Espacio</kbd></dt><dd>Cambiar de sistema</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>1…9</kbd></dt><dd>Ir a un sistema concreto</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>0</kbd></dt><dd>Volver al escritorio</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Intro</kbd></dt><dd>Ventana o pantalla completa</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>B</kbd></dt><dd>Mostrar la barra</dd></div>
+        </dl>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band split state" id="estado">
+  <div>
+    <h2>En qué punto está</h2>
+    <p>MakiOS está en desarrollo y se ha probado en máquinas virtuales. Falta validarlo en equipos reales, así que no lo instales todavía donde tengas datos importantes.</p>
+    <p><a href="https://github.com/VictorMellado/MakiOS/blob/main/docs/PLAN.md">Plan de desarrollo completo</a></p>
+  </div>
+  <dl class="rows">
+    <div><dt>Ya funciona</dt><dd>Escritorio, sesiones, perfiles de recursos, modo rendimiento, catálogo de ISOs e instalador.</dd></div>
+    <div><dt>Por validar</dt><dd>Ceder una tarjeta gráfica, Wi-Fi con tarjetas reales y gráficas NVIDIA.</dd></div>
+    <div><dt>Limitaciones</dt><dd>La interfaz está solo en español. Al redimensionar en vivo, la resolución depende de cada sistema.</dd></div>
+    <div><dt>Después</dt><dd>Aplicaciones de cada sistema integradas en el escritorio y transiciones animadas.</dd></div>
+  </dl>
+</section>
+
+<section class="band tech">
+  <h2>Por dentro</h2>
+  <ol class="stack">
+    <li><b>Escritorio</b><span>React y TypeScript en un visor WebKitGTK, sobre el compositor Wayland cage</span></li>
+    <li><b>makid</b><span>Servicio en Rust que gestiona sesiones, recursos, dispositivos y red</span></li>
+    <li><b>Virtualización</b><span>libvirt, QEMU/KVM y VFIO</span></li>
+    <li><b>Base</b><span>Alpine Linux, con OpenRC y musl</span></li>
+  </ol>
+</section>
+</main>
+
+<footer>
+  <div class="band foot">
+    <img src="img/makios-logo.svg" alt="MakiOS" width="1093" height="784" loading="lazy">
+    <div>
+      <p>¿Has encontrado un fallo o tienes una idea? <a href="https://github.com/VictorMellado/MakiOS/issues">Cuéntalo en GitHub</a>.</p>
+      <p>© 2026 Victor Mellado y colaboradores de MakiOS. Código bajo <a href="https://github.com/VictorMellado/MakiOS/blob/main/LICENSE">GPL-3.0 o posterior</a>. El nombre, el logo y el icono <a href="https://github.com/VictorMellado/MakiOS/blob/main/TRADEMARKS.md">tienen sus propias condiciones</a>.</p>
+      <p>Las capturas muestran la interfaz real con sistemas y datos de ejemplo. Windows, Ubuntu, Fedora y las demás marcas pertenecen a sus titulares.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
